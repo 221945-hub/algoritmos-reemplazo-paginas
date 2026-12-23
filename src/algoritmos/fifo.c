@@ -30,6 +30,7 @@ static const char *cola_fifo(char *buf, size_t len, const int marcos[], int m, i
 void simular_fifo(const Config *cfg, Resultado *r)
 {
     int marcos[MAX_MARCOS];
+    int llegada[MAX_MARCOS] = {0};
     int puntero = 0;            /* marco con la página más antigua */
     char buf[AUX_LEN];
 
@@ -38,9 +39,14 @@ void simular_fifo(const Config *cfg, Resultado *r)
 
     for (int i = 0; i < cfg->n; i++) {
         int pagina = cfg->refs[i];
+        int idx = buscar_pagina(marcos, cfg->marcos, pagina);
+        int ptr_antes = puntero;
         int marco, victima = -1;
+        r->pasos[i].puntero = puntero;
 
-        if (buscar_pagina(marcos, cfg->marcos, pagina) >= 0) {
+        if (idx >= 0) {
+            registrar_acierto(r, cfg, i, idx, -1, -1, -1, -1, -1);
+            guardar_estado(r, i, marcos, ESTADO_LLEGADA, llegada, 0);
             /* Acierto: la cola no cambia */
             registrar_paso(r, cfg, i, marcos, -1, -1, "cola=%s",
                            cola_fifo(buf, sizeof buf, marcos, cfg->marcos, puntero));
@@ -52,9 +58,15 @@ void simular_fifo(const Config *cfg, Resultado *r)
         if (marco < 0) {
             marco = puntero;                       /* el más antiguo */
             victima = marcos[marco];
+            registrar_criterio(&r->pasos[i], evento_marco(r, EV_COMPARA, marco, marcos[marco], -1, -1), llegada[marco], -1);
+            registrar_victima(&r->pasos[i], evento_marco(r, EV_VICTIMA, marco, marcos[marco], -1, -1),
+                              MOTIVO_MAS_ANTIGUA, llegada[marco], 0);
             puntero = (puntero + 1) % cfg->marcos;
         }
+        registrar_carga(r, cfg, i, marco, victima, -1, -1, -1, victima >= 0 ? ptr_antes : -1, victima >= 0 ? puntero : -1);
         marcos[marco] = pagina;
+        llegada[marco] = i + 1;
+        guardar_estado(r, i, marcos, ESTADO_LLEGADA, llegada, 0);
 
         registrar_paso(r, cfg, i, marcos, marco, victima, "cola=%s",
                        cola_fifo(buf, sizeof buf, marcos, cfg->marcos, puntero));

@@ -33,10 +33,14 @@ void simular_reloj_mejorado(const Config *cfg, Resultado *r)
         int w = es_escritura(cfg, i);
         int idx = buscar_pagina(marcos, cfg->marcos, pagina);
         int marco, victima = -1, pasada = 0;
+        int ptr_antes = -1;
+        r->pasos[i].puntero = puntero;
 
         if (idx >= 0) {
+            registrar_acierto(r, cfg, i, idx, bit_r[idx], 1, -1, -1, -1);
             bit_r[idx] = 1;
             bit_m[idx] |= w;
+            guardar_estado(r, i, marcos, ESTADO_R, bit_r, 0);
             registrar_paso(r, cfg, i, marcos, -1, -1, "R=%s M=%s ptr=M%d",
                            fmt_arreglo(br, sizeof br, bit_r, cfg->marcos),
                            fmt_arreglo(bm, sizeof bm, bit_m, cfg->marcos), puntero + 1);
@@ -49,32 +53,48 @@ void simular_reloj_mejorado(const Config *cfg, Resultado *r)
             while (marco < 0) {
                 /* Pasada 1: (0,0) sin tocar bits */
                 pasada++;
+                registrar_criterio(&r->pasos[i], evento_nuevo(EV_PASADA, -1, -1),
+                                   pasada, 1);
                 for (int k = 0; k < cfg->marcos; k++) {
                     int c = (puntero + k) % cfg->marcos;
                     if (bit_r[c] == 0 && bit_m[c] == 0) {
                         marco = c;
                         break;
                     }
+                    agregar_evento(&r->pasos[i], evento_marco(r, EV_REVISADO, c, marcos[c], bit_r[c], -1));
                 }
                 if (marco >= 0)
                     break;
                 /* Pasada 2: (0,1) limpiando R al pasar */
                 pasada++;
+                registrar_criterio(&r->pasos[i], evento_nuevo(EV_PASADA, -1, -1),
+                                   pasada, 2);
                 for (int k = 0; k < cfg->marcos; k++) {
                     int c = (puntero + k) % cfg->marcos;
                     if (bit_r[c] == 0 && bit_m[c] == 1) {
                         marco = c;
                         break;
                     }
+                    Evento e = evento_marco(r, EV_REVISADO, c, marcos[c], bit_r[c], -1);
                     bit_r[c] = 0;
+                    e.r_despues = bit_r[c];
+                    agregar_evento(&r->pasos[i], e);
                 }
             }
             victima = marcos[marco];
+            MotivoVictima motivo = bit_m[marco] ? MOTIVO_PAR_01 : MOTIVO_PAR_00;
+            registrar_victima(&r->pasos[i],
+                              evento_marco(r, EV_VICTIMA, marco, victima, bit_r[marco], -1),
+                              motivo, -1, 0);
+            ptr_antes = puntero;
             puntero = (marco + 1) % cfg->marcos;
         }
+        registrar_carga(r, cfg, i, marco, victima, 1, -1, -1, ptr_antes,
+                        victima >= 0 ? puntero : -1);
         marcos[marco] = pagina;
         bit_r[marco] = 1;
         bit_m[marco] = w;
+        guardar_estado(r, i, marcos, ESTADO_R, bit_r, 0);
 
         if (victima >= 0)
             registrar_paso(r, cfg, i, marcos, marco, victima, "R=%s M=%s ptr=M%d (pasada %d)",

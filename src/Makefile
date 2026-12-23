@@ -1,8 +1,9 @@
 # Makefile - Simulador de algoritmos de reemplazo de páginas
 # Uso (desde src/):
-#   make          compila el simulador y la prueba de parámetros
+#   make          compila el simulador y las pruebas
 #   make run      compila y ejecuta el simulador completo
 #   make test     compila y ejecuta la prueba de parámetros
+#   make test-eventos  compila y ejecuta la prueba de eventos
 #   make validar  validación formal completa (Paso 5)
 #   make web      compila el motor C a WebAssembly (Paso 7, requiere Emscripten)
 #   make web-servir  abre el simulador web en http://localhost:8000
@@ -22,14 +23,17 @@ HEADERS = $(wildcard *.h)
 # Objetos (se compilan por separado: solo se recompila lo que cambió)
 SIM_OBJ = $(patsubst %.c,$(BUILD)/%.o,$(SIM_SRC))
 
-.PHONY: all run test validar validar-rapido resultados web web-servir clean
+.PHONY: all run test test-eventos validar validar-rapido resultados web web-servir clean
 
-all: $(BUILD)/simulador $(BUILD)/test_parametros
+all: $(BUILD)/simulador $(BUILD)/test_parametros $(BUILD)/test_eventos
 
 $(BUILD)/simulador: $(SIM_OBJ)
 	$(CC) $(CFLAGS) -o $@ $^
 
 $(BUILD)/test_parametros: $(BUILD)/test_parametros.o $(BUILD)/parametros.o
+	$(CC) $(CFLAGS) -o $@ $^
+
+$(BUILD)/test_eventos: $(BUILD)/test_eventos.o $(filter-out $(BUILD)/main.o,$(SIM_OBJ))
 	$(CC) $(CFLAGS) -o $@ $^
 
 # Regla genérica: .c -> .o (crea la subcarpeta si hace falta)
@@ -42,6 +46,9 @@ run: $(BUILD)/simulador
 
 test: $(BUILD)/test_parametros
 	$(BUILD)/test_parametros
+
+test-eventos: $(BUILD)/test_eventos
+	$(BUILD)/test_eventos
 
 # Paso 5: validación formal (requiere python3)
 validar:

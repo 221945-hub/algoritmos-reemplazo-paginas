@@ -28,6 +28,9 @@ void simular_lfu(const Config *cfg, Resultado *r)
 
         if (idx >= 0) {
             frec[idx]++;
+            registrar_acierto(r, cfg, i, idx, -1, -1, -1, -1, frec[idx]);
+            guardar_estado(r, i, marcos, ESTADO_FRECUENCIA, frec, 0);
+            guardar_estado(r, i, marcos, ESTADO_LLEGADA, llegada, 1);
             registrar_paso(r, cfg, i, marcos, -1, -1, "frec=%s",
                            fmt_arreglo(buf, sizeof buf, frec, cfg->marcos));
             continue;
@@ -35,16 +38,31 @@ void simular_lfu(const Config *cfg, Resultado *r)
 
         marco = buscar_libre(marcos, cfg->marcos);
         if (marco < 0) {
+            int empate = 0;
             marco = 0;
-            for (int k = 1; k < cfg->marcos; k++)
+            registrar_criterio(&r->pasos[i], evento_marco(r, EV_COMPARA, 0, marcos[0], -1, -1), frec[0], llegada[0] + 1);
+            for (int k = 1; k < cfg->marcos; k++) {
+                registrar_criterio(&r->pasos[i], evento_marco(r, EV_COMPARA, k, marcos[k], -1, -1), frec[k], llegada[k] + 1);
+                int misma_frecuencia = frec[k] == frec[marco];
+                if (misma_frecuencia)
+                    empate = 1;
                 if (frec[k] < frec[marco] ||
-                    (frec[k] == frec[marco] && llegada[k] < llegada[marco]))
+                    (misma_frecuencia && llegada[k] < llegada[marco])) {
+                    if (!misma_frecuencia)
+                        empate = 0;
                     marco = k;
+                }
+            }
             victima = marcos[marco];
+            registrar_victima(&r->pasos[i], evento_marco(r, EV_VICTIMA, marco, marcos[marco], -1, -1),
+                              MOTIVO_MENOR_FRECUENCIA, frec[marco], empate);
         }
+        registrar_carga(r, cfg, i, marco, victima, -1, -1, 1, -1, -1);
         marcos[marco] = pagina;
         frec[marco] = 1;
         llegada[marco] = i;
+        guardar_estado(r, i, marcos, ESTADO_FRECUENCIA, frec, 0);
+        guardar_estado(r, i, marcos, ESTADO_LLEGADA, llegada, 1);
         registrar_paso(r, cfg, i, marcos, marco, victima, "frec=%s",
                        fmt_arreglo(buf, sizeof buf, frec, cfg->marcos));
     }

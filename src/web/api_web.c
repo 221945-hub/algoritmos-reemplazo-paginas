@@ -139,3 +139,63 @@ EXPORTAR const char *web_aux(int paso)
 {
     return paso_valido(paso) ? resultado.pasos[paso].aux : "";
 }
+
+EXPORTAR int web_num_eventos(int paso)
+{
+    return paso_valido(paso) ? resultado.pasos[paso].num_eventos : -1;
+}
+
+EXPORTAR int web_evento(int paso, int j, int campo)
+{
+    if (!paso_valido(paso) || j < 0 || j >= resultado.pasos[paso].num_eventos)
+        return -1;
+
+    const Evento *e = &resultado.pasos[paso].eventos[j];
+    switch (campo) {
+    case CAMPO_TIPO:        return e->tipo;
+    case CAMPO_MARCO:       return e->marco;
+    case CAMPO_PAGINA:      return e->pagina;
+    case CAMPO_R_ANTES:     return e->r_antes;
+    case CAMPO_R_DESPUES:   return e->r_despues;
+    case CAMPO_M_ANTES:     return e->m_antes;
+    case CAMPO_M_DESPUES:   return e->m_despues;
+    case CAMPO_T_ANTES:     return e->t_antes;
+    case CAMPO_T_DESPUES:   return e->t_despues;
+    case CAMPO_VALOR:       return e->valor;
+    case CAMPO_LIMITE:      return e->limite;
+    case CAMPO_PTR_ANTES:   return e->ptr_antes;
+    case CAMPO_PTR_DESPUES: return e->ptr_despues;
+    case CAMPO_EMPATE:     return e->empate;
+    default:               return -1;
+    }
+}
+
+EXPORTAR int web_estado(int paso, int campo, int marco)
+{
+    if (!paso_valido(paso) || campo < 0 || campo >= NUM_CAMPOS_ESTADO ||
+        marco < 0 || marco >= resultado.num_marcos)
+        return -1;
+    return resultado.pasos[paso].estado[campo][marco];
+}
+
+EXPORTAR int web_puntero(int paso)
+{
+    return paso_valido(paso) ? resultado.pasos[paso].puntero : -1;
+}
+
+EXPORTAR int web_escrituras_acum(int paso)
+{
+    return paso_valido(paso) ? resultado.pasos[paso].escrituras_acum : -1;
+}
+
+EXPORTAR int web_parametro(int id)
+{
+    switch (id) {
+    case PARAM_WS_TAU:         return WS_TAU;
+    case PARAM_WSCLOCK_TAU:    return WSCLOCK_TAU;
+    case PARAM_PERIODO_RELOJ:  return PERIODO_RELOJ;
+    case PARAM_AGING_BITS:     return AGING_BITS;
+    case PARAM_RANDOM_SEMILLA: return (int)RANDOM_SEMILLA;
+    default:                   return -1;
+    }
+}

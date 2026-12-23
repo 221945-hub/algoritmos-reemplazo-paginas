@@ -71,7 +71,7 @@ button, select, input[type="text"] {
 }
 button { cursor: pointer; }
 button:hover { border-color: var(--acento); }
-button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--acento); outline-offset: 1px; }
+:is(button, select, input, summary, [tabindex]):focus-visible { outline: 2px solid var(--acento); outline-offset: 1px; }
 button.primario { background: var(--acento); border-color: var(--acento); color: #fff; min-width: 130px; }
 button:disabled { opacity: .45; cursor: default; }
 
@@ -95,9 +95,55 @@ button:disabled { opacity: .45; cursor: default; }
 .kpi-t { font-size: .78rem; color: var(--texto-2); }
 .kpi-v { font-size: 1.35rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 
-.explicacion { border-left: 3px solid var(--acento); padding: 4px 12px; margin-bottom: 12px; }
-.explicacion p { margin: 4px 0; }
-.explicacion code { font-family: ui-monospace, Consolas, monospace; font-size: .9rem; overflow-wrap: anywhere; }
+.decision { margin-bottom: 16px; border-top: 1px solid var(--borde); padding-top: 12px; }
+.decision-zonas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 20px; }
+.decision-zonas h3 { margin: 12px 0 8px; }
+.regla { background: var(--fondo); border: 1px solid var(--borde); border-radius: var(--radio); padding: 8px 12px; }
+.regla summary { cursor: pointer; font-weight: 600; }
+.regla ul { margin: 6px 0 0; padding-left: 22px; }
+.explicacion { border-left: 3px solid var(--acento); padding: 4px 12px; margin: 0 0 10px; }
+.memoria { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 136px), 1fr)); gap: 8px; }
+.marco { border: 1px solid var(--borde); border-radius: var(--radio); padding: 8px; min-width: 0; }
+.marco.revisado { border-color: var(--acento); outline: 1px solid var(--acento); outline-offset: -2px; }
+.marco h4 { margin: 0; font-size: .82rem; color: var(--texto-2); }
+.pagina-marco { font-size: 1.5rem; font-weight: 700; margin: 0 0 3px; }
+.marco dl { margin: 0; font-size: .84rem; }
+.marco dl div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0 5px; border-top: 1px solid var(--borde); }
+.marco dt { color: var(--texto-2); }
+.marco dd { margin: 0; font-variant-numeric: tabular-nums; }
+.decision mark { background: var(--acento-suave); color: var(--texto); border-radius: 3px; padding-inline: 2px; }
+.reloj { margin: 8px 0 0; text-align: center; }
+.reloj svg { display: block; width: 100%; max-width: 340px; margin-inline: auto; }
+.reloj-esfera { fill: none; stroke: var(--borde); stroke-width: 2; }
+.reloj-eje, .reloj marker path { fill: var(--acento); }
+.reloj line { stroke: var(--acento); stroke-width: 3; }
+.reloj rect { fill: var(--superficie); stroke: var(--borde); }
+.reloj .revisado rect { stroke: var(--acento); stroke-width: 2; stroke-dasharray: 4 2; }
+.reloj text { fill: var(--texto); text-anchor: middle; font-size: 11px; }
+.reloj .reloj-pagina { font-size: 17px; font-weight: 700; }
+.reloj .reloj-rotulo { font-size: 10px; fill: var(--texto-2); }
+.reloj text:is(.reloj-r, .reloj-m) { font-size: 13px; fill: currentColor; }
+.reloj-r { color: var(--error); fill: currentColor; font-weight: 700; }
+.reloj-m { color: var(--verde); fill: currentColor; font-weight: 700; }
+.recorrido { border-collapse: collapse; width: 100%; font-size: .8rem; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.recorrido caption { text-align: left; font-weight: 650; font-size: .92rem; padding-bottom: 5px; }
+.recorrido th, .recorrido td { border: 1px solid var(--borde); padding: 5px; text-align: center; }
+.recorrido thead { background: var(--fondo); white-space: nowrap; }
+.recorrido td:last-child { text-align: left; min-width: 9em; }
+.recorrido td:nth-child(5) { min-width: 9em; }
+.recorrido .pendiente { color: var(--texto-2); background: var(--fondo); }
+.recorrido [aria-current="step"] { background: var(--acento-suave); outline: 2px solid var(--acento); outline-offset: -2px; }
+.recorrido [aria-current="step"] th { text-decoration: underline; }
+.detalle-controles { margin: 10px 0 8px; }
+.microacciones { position: relative; margin: 0; padding: 3px 4px 3px 2em; max-height: 25rem; overflow: auto; }
+.microacciones li + li { margin-top: 6px; }
+.microacciones { counter-reset: detalle; }
+.microacciones li { display: flex; position: relative; counter-increment: detalle; }
+.microacciones li::before { content: counter(detalle) "."; position: absolute; right: 100%; top: 7px; padding-right: 6px; }
+.microacciones button { width: 100%; padding: 6px 8px; text-align: left; overflow-wrap: anywhere; }
+.microacciones [aria-current="step"] { background: var(--acento-suave); border-color: var(--acento); font-weight: 650; }
+.microacciones [aria-current="step"]::before { content: "▸ "; }
+.solo-lector { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .tabla-scroll { overflow-x: auto; max-width: 100%; }
 .matriz { border-collapse: collapse; font-family: ui-monospace, Consolas, monospace; font-size: .85rem; }
@@ -108,9 +154,10 @@ button:disabled { opacity: .45; cursor: default; }
 .matriz td.cargada { background: var(--naranja-suave); font-weight: 700; }
 .matriz td.acierto { background: var(--verde-suave); font-weight: 700; }
 .matriz td.res-f { color: var(--naranja); font-weight: 700; }
-.matriz td.res-h { color: var(--verde); font-weight: 700; }
+.matriz td.res-a { color: var(--verde); font-weight: 700; }
 .matriz td.op { cursor: pointer; }
 .matriz td.op.w { font-weight: 700; color: var(--acento); }
+.matriz td.op button { width: 100%; border: 0; padding: 0; background: transparent; color: inherit; font: inherit; }
 .matriz .actual { outline: 2px solid var(--acento); outline-offset: -2px; }
 .matriz .vacio { color: var(--texto-3); }
 
@@ -120,7 +167,7 @@ button:disabled { opacity: .45; cursor: default; }
 .mk-acierto { background: var(--verde-suave); }
 .mk-actual { outline: 2px solid var(--acento); outline-offset: -2px; }
 
-.dos-col { display: grid; grid-template-columns: 1.1fr 1fr; gap: 24px; }
+.dos-col { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 24px; }
 .tabla { border-collapse: collapse; width: 100%; font-size: .9rem; }
 .tabla th, .tabla td { border-bottom: 1px solid var(--borde); padding: 6px 8px; text-align: left; }
 .tabla th { color: var(--texto-2); font-weight: 600; cursor: pointer; white-space: nowrap; }
@@ -140,7 +187,7 @@ button:disabled { opacity: .45; cursor: default; }
 .pie { color: var(--texto-3); font-size: .8rem; padding-top: 8px; padding-bottom: 32px; }
 
 @media (max-width: 760px) {
-  .campos, .dos-col { grid-template-columns: 1fr; }
+  .campos, .dos-col, .decision-zonas { grid-template-columns: minmax(0, 1fr); }
   .kpis { grid-template-columns: repeat(2, 1fr); }
   .velocidad, .check { margin-left: 0; }
 }

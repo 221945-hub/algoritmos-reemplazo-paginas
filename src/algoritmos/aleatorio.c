@@ -32,9 +32,11 @@ void simular_aleatorio(const Config *cfg, Resultado *r)
 
     for (int i = 0; i < cfg->n; i++) {
         int pagina = cfg->refs[i];
+        int idx = buscar_pagina(marcos, cfg->marcos, pagina);
         int marco, victima = -1;
 
-        if (buscar_pagina(marcos, cfg->marcos, pagina) >= 0) {
+        if (idx >= 0) {
+            registrar_acierto(r, cfg, i, idx, -1, -1, -1, -1, -1);
             registrar_paso(r, cfg, i, marcos, -1, -1, "x=%lu", (unsigned long)x);
             continue;
         }
@@ -44,11 +46,17 @@ void simular_aleatorio(const Config *cfg, Resultado *r)
             uint32_t v = lcg_siguiente(&x);
             marco = (int)(v % (uint32_t)cfg->marcos);
             victima = marcos[marco];
+            registrar_criterio(&r->pasos[i], evento_nuevo(EV_AZAR, marco, -1),
+                               (int)v, cfg->marcos);
+            registrar_victima(&r->pasos[i], evento_marco(r, EV_VICTIMA, marco, marcos[marco], -1, -1),
+                              MOTIVO_AZAR, -1, 0);
+            registrar_carga(r, cfg, i, marco, victima, -1, -1, -1, -1, -1);
             marcos[marco] = pagina;
             registrar_paso(r, cfg, i, marcos, marco, victima, "x=%lu -> x mod %d = %d (M%d)",
                            (unsigned long)v, cfg->marcos, marco, marco + 1);
             continue;
         }
+        registrar_carga(r, cfg, i, marco, victima, -1, -1, -1, -1, -1);
         marcos[marco] = pagina;
         registrar_paso(r, cfg, i, marcos, marco, victima, "x=%lu", (unsigned long)x);
     }

@@ -26,9 +26,13 @@ void simular_reloj(const Config *cfg, Resultado *r)
         int pagina = cfg->refs[i];
         int idx = buscar_pagina(marcos, cfg->marcos, pagina);
         int marco, victima = -1, segundas = 0;
+        int ptr_antes = -1;
+        r->pasos[i].puntero = puntero;
 
         if (idx >= 0) {
+            registrar_acierto(r, cfg, i, idx, bit_r[idx], 1, -1, -1, -1);
             bit_r[idx] = 1;
+            guardar_estado(r, i, marcos, ESTADO_R, bit_r, 0);
             registrar_paso(r, cfg, i, marcos, -1, -1, "R=%s ptr=M%d",
                            fmt_arreglo(buf, sizeof buf, bit_r, cfg->marcos), puntero + 1);
             continue;
@@ -37,16 +41,28 @@ void simular_reloj(const Config *cfg, Resultado *r)
         marco = buscar_libre(marcos, cfg->marcos);
         if (marco < 0) {
             while (bit_r[puntero] == 1) {       /* segunda oportunidad */
+                Evento e = evento_nuevo(EV_SEGUNDA_OPORTUNIDAD, puntero, marcos[puntero]);
+                e.r_antes = bit_r[puntero];
+                e.ptr_antes = puntero;
                 bit_r[puntero] = 0;
+                e.r_despues = 0;
                 puntero = (puntero + 1) % cfg->marcos;
+                e.ptr_despues = puntero;
+                agregar_evento(&r->pasos[i], e);
                 segundas++;
             }
             marco = puntero;
             victima = marcos[marco];
+            registrar_victima(&r->pasos[i], evento_marco(r, EV_VICTIMA, marco, marcos[marco], bit_r[marco], -1),
+                              MOTIVO_R_CERO, -1, 0);
+            ptr_antes = puntero;
             puntero = (puntero + 1) % cfg->marcos;
         }
+        registrar_carga(r, cfg, i, marco, victima, 1, -1, -1, ptr_antes,
+                        victima >= 0 ? puntero : -1);
         marcos[marco] = pagina;
         bit_r[marco] = 1;
+        guardar_estado(r, i, marcos, ESTADO_R, bit_r, 0);
 
         if (victima >= 0)
             registrar_paso(r, cfg, i, marcos, marco, victima, "R=%s ptr=M%d (2das oport.: %d)",

@@ -36,7 +36,7 @@
           <input id="in-cadena" type="text" autocomplete="off" spellcheck="false">
         </label>
         <label class="campo ancho">
-          <span>Operación por referencia <small>(R = lectura, W = escritura; también puedes hacer clic en la fila «Op» de la tabla)</small></span>
+          <span>Operación por referencia <small>(L = lectura, E = escritura. También se acepta R/W y 0/1. Puedes cambiar cada operación en la fila «Op»)</small></span>
           <input id="in-ops" type="text" autocomplete="off" spellcheck="false">
         </label>
         <label class="campo">
@@ -60,38 +60,71 @@
     <!-- ================= Vista paso a paso ================= -->
     <section id="vista-paso" class="panel" role="tabpanel" aria-labelledby="tab-paso">
       <div class="controles" role="group" aria-label="Controles de reproducción">
-        <button type="button" id="b-inicio" title="Inicio (Inicio)">⏮</button>
-        <button type="button" id="b-ant" title="Paso anterior (←)">◀</button>
+        <button type="button" id="b-inicio" aria-label="Ir al inicio" title="Inicio (Inicio)">⏮</button>
+        <button type="button" id="b-ant" aria-label="Paso anterior" title="Paso anterior (←)">◀</button>
         <button type="button" id="b-play" class="primario" title="Reproducir / pausar (espacio)">▶ Reproducir</button>
-        <button type="button" id="b-sig" title="Paso siguiente (→)">▶▏</button>
-        <button type="button" id="b-fin" title="Final (Fin)">⏭</button>
+        <button type="button" id="b-sig" aria-label="Paso siguiente" title="Paso siguiente (→)">▶▏</button>
+        <button type="button" id="b-fin" aria-label="Ir al final" title="Final (Fin)">⏭</button>
         <label class="velocidad">Velocidad
           <input id="in-velocidad" type="range" min="1" max="10" value="5">
         </label>
         <label class="check"><input id="in-revelar" type="checkbox"> Mostrar toda la traza</label>
+        <label class="check"><input id="in-reproducir-detalle" type="checkbox"> Reproducir cada detalle</label>
       </div>
 
       <div class="kpis">
-        <div class="kpi"><span class="kpi-t">Paso</span><span id="k-paso" class="kpi-v">0 / 0</span></div>
+        <div class="kpi"><span class="kpi-t">Paso</span><span id="k-paso" class="kpi-v">T0 / T0</span></div>
         <div class="kpi"><span class="kpi-t">Fallos</span><span id="k-fallos" class="kpi-v">0</span></div>
         <div class="kpi"><span class="kpi-t">Aciertos</span><span id="k-aciertos" class="kpi-v">0</span></div>
         <div class="kpi"><span class="kpi-t">Tasa de fallos</span><span id="k-tasa" class="kpi-v">—</span></div>
-        <div class="kpi"><span class="kpi-t">Escrituras a disco (total)</span><span id="k-escr" class="kpi-v">—</span></div>
+        <div class="kpi"><span class="kpi-t">Escrituras a disco acumuladas</span><span id="k-escr" class="kpi-v">0</span></div>
       </div>
 
-      <div class="explicacion" aria-live="polite">
-        <p id="txt-explicacion">Presiona ▶ para comenzar.</p>
-        <p class="aux"><span class="etiqueta">Variables internas:</span> <code id="txt-aux">—</code></p>
-      </div>
+      <section class="decision" aria-labelledby="t-decision">
+        <h2 id="t-decision">Decisión del paso</h2>
+        <details class="regla">
+          <summary id="t-regla">Regla del algoritmo</summary>
+          <ul id="regla"></ul>
+        </details>
+        <div class="decision-zonas">
+          <div>
+            <h3>Estado de la memoria</h3>
+            <div id="memoria" class="memoria"></div>
+            <div id="reloj" class="reloj" hidden></div>
+          </div>
+          <div>
+            <h3>Microacciones</h3>
+            <p id="txt-explicacion" class="explicacion">Presiona ▶ para comenzar.</p>
+            <div id="recorrido" class="tabla-scroll" role="region" aria-labelledby="titulo-recorrido" tabindex="0" hidden>
+              <table class="recorrido">
+                <caption id="titulo-recorrido">Recorrido de la manecilla</caption>
+                <thead><tr>
+                  <th scope="col">Orden</th><th scope="col">Marco</th><th scope="col">Página</th>
+                  <th scope="col">¿R = 1?</th><th scope="col">¿Edad &gt; τ?</th>
+                  <th scope="col">¿M = 1?</th><th scope="col">Acción</th>
+                </tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <div class="controles detalle-controles" role="group" aria-label="Navegación por microacciones">
+              <button type="button" id="b-det-ant" aria-label="Detalle anterior" title="Detalle anterior (↑)" disabled>◀ detalle</button>
+              <span id="k-detalle"></span>
+              <button type="button" id="b-det-sig" aria-label="Detalle siguiente" title="Detalle siguiente (↓)" disabled>detalle ▶</button>
+            </div>
+            <ol id="microacciones" class="microacciones"></ol>
+          </div>
+        </div>
+        <p id="anuncio-paso" class="solo-lector" role="status" aria-atomic="true"></p>
+      </section>
 
-      <div class="tabla-scroll">
+      <div class="tabla-scroll" id="matriz-scroll" tabindex="0" role="region" aria-label="Tabla de la traza con desplazamiento horizontal">
         <table id="matriz" class="matriz" aria-label="Traza paso a paso"></table>
       </div>
       <p class="leyenda">
         <span class="mk mk-cargada"></span> página cargada (fallo)
         <span class="mk mk-acierto"></span> página encontrada (acierto)
         <span class="mk mk-actual"></span> paso actual
-        · <strong>F</strong> fallo · <strong>H</strong> acierto · «Sale» = víctima expulsada
+        · <strong>F</strong> fallo · <strong>A</strong> acierto · <strong>L</strong> lectura · <strong>E</strong> escritura · «Sale» = víctima expulsada
       </p>
     </section>
 

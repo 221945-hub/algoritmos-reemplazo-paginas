@@ -49,16 +49,28 @@ void simular_aging(const Config *cfg, Resultado *r)
         int marco = -1, victima = -1;
 
         if (idx >= 0) {
+            registrar_acierto(r, cfg, i, idx, bit_r[idx], 1, -1, -1, -1);
             bit_r[idx] = 1;
         } else {
             marco = buscar_libre(marcos, cfg->marcos);
             if (marco < 0) {
+                int empate = 0;
                 marco = 0;
-                for (int k = 1; k < cfg->marcos; k++)
-                    if (reg[k] < reg[marco])
+                registrar_criterio(&r->pasos[i], evento_marco(r, EV_COMPARA, 0, marcos[0], bit_r[0], -1), (int)reg[0], -1);
+                for (int k = 1; k < cfg->marcos; k++) {
+                    registrar_criterio(&r->pasos[i], evento_marco(r, EV_COMPARA, k, marcos[k], bit_r[k], -1), (int)reg[k], -1);
+                    if (reg[k] < reg[marco]) {
+                        empate = 0;
                         marco = k;
+                    } else if (reg[k] == reg[marco]) {
+                        empate = 1;
+                    }
+                }
                 victima = marcos[marco];
+                registrar_victima(&r->pasos[i], evento_marco(r, EV_VICTIMA, marco, marcos[marco], bit_r[marco], -1),
+                                  MOTIVO_MENOR_REGISTRO, (int)reg[marco], empate);
             }
+            registrar_carga(r, cfg, i, marco, victima, 1, -1, -1, -1, -1);
             marcos[marco] = pagina;
             reg[marco] = 0;
             bit_r[marco] = 1;
@@ -68,10 +80,18 @@ void simular_aging(const Config *cfg, Resultado *r)
         for (int k = 0; k < cfg->marcos; k++) {
             if (marcos[k] == MARCO_VACIO)
                 continue;
+            Evento e = evento_nuevo(EV_TIC_AGING, k, marcos[k]);
+            e.valor = (int)reg[k];
+            e.r_antes = bit_r[k];
             reg[k] = ((reg[k] >> 1) | ((unsigned)bit_r[k] << (AGING_BITS - 1))) & mascara;
             bit_r[k] = 0;
+            e.limite = (int)reg[k];
+            e.r_despues = bit_r[k];
+            agregar_evento(&r->pasos[i], e);
+            r->pasos[i].estado[ESTADO_REGISTRO][k] = (int)reg[k];
         }
 
+        guardar_estado(r, i, marcos, ESTADO_R, bit_r, 0);
         registrar_paso(r, cfg, i, marcos, marco, victima, "%s",
                        fmt_registros(buf, sizeof buf, reg, marcos, cfg->marcos));
     }

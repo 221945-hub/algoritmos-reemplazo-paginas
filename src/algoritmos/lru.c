@@ -27,7 +27,9 @@ void simular_lru(const Config *cfg, Resultado *r)
         int marco, victima = -1;
 
         if (idx >= 0) {
+            registrar_acierto(r, cfg, i, idx, -1, -1, ultimo[idx], i + 1, -1);
             ultimo[idx] = i + 1;
+            guardar_estado(r, i, marcos, ESTADO_TIEMPO, ultimo, 0);
             registrar_paso(r, cfg, i, marcos, -1, -1, "ult=%s",
                            fmt_arreglo(buf, sizeof buf, ultimo, cfg->marcos));
             continue;
@@ -35,14 +37,26 @@ void simular_lru(const Config *cfg, Resultado *r)
 
         marco = buscar_libre(marcos, cfg->marcos);
         if (marco < 0) {
+            int empate = 0;
             marco = 0;
-            for (int k = 1; k < cfg->marcos; k++)
-                if (ultimo[k] < ultimo[marco])
+            registrar_criterio(&r->pasos[i], evento_marco(r, EV_COMPARA, 0, marcos[0], -1, ultimo[0]), ultimo[0], -1);
+            for (int k = 1; k < cfg->marcos; k++) {
+                registrar_criterio(&r->pasos[i], evento_marco(r, EV_COMPARA, k, marcos[k], -1, ultimo[k]), ultimo[k], -1);
+                if (ultimo[k] < ultimo[marco]) {
+                    empate = 0;
                     marco = k;
+                } else if (ultimo[k] == ultimo[marco]) {
+                    empate = 1;
+                }
+            }
             victima = marcos[marco];
+            registrar_victima(&r->pasos[i], evento_marco(r, EV_VICTIMA, marco, marcos[marco], -1, ultimo[marco]),
+                              MOTIVO_MENOS_RECIENTE, ultimo[marco], empate);
         }
+        registrar_carga(r, cfg, i, marco, victima, -1, i + 1, -1, -1, -1);
         marcos[marco] = pagina;
         ultimo[marco] = i + 1;
+        guardar_estado(r, i, marcos, ESTADO_TIEMPO, ultimo, 0);
         registrar_paso(r, cfg, i, marcos, marco, victima, "ult=%s",
                        fmt_arreglo(buf, sizeof buf, ultimo, cfg->marcos));
     }

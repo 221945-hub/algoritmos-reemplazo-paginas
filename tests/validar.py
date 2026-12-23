@@ -17,6 +17,7 @@ Grupos de pruebas:
   V9  Reproducibilidad y exportación CSV
   V10 Motor WebAssembly (web/motor.wasm) == referencia (Paso 7; se omite si
       no existen Node.js o web/motor.js)
+  V11 Eventos del motor (reproducción de transiciones y casos exactos de WSClock)
 Termina con código 0 si todo pasa, 1 si alguna prueba falla.
 """
 import glob
@@ -378,6 +379,12 @@ def main():
 
     # ---------------- V10 ----------------
     validar_web()
+
+    # ---------------- V11 ----------------
+    print("\nV11. Eventos del motor")
+    p = subprocess.run(["make", "-C", ref.SRC, "test-eventos"], capture_output=True, text=True)
+    prueba("V11", "reproducción de eventos y casos exactos de WSClock",
+           p.returncode == 0, (p.stdout + p.stderr).strip())
 
     # ---------------- Resumen ----------------
     print("\nCurva de fallos con la cadena oficial (marcos 1..8):")
