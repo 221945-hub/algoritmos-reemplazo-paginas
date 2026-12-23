@@ -65,6 +65,8 @@ Ofrecer un **simulador interactivo en el navegador**, como el simulador web que 
 ### Comparar los 12 algoritmos
 ![Comparar](img/web_comparar.png)
 
+Las capturas muestran la versión actual, ampliada en el [Paso 10](PASO_10_decisiones_paso_a_paso.md), con la notación T para el paso, A para el acierto, L para la lectura y E para la escritura.
+
 - Gráfico de barras de fallos, con el Óptimo en gris como referencia, y tabla ordenable con fallos, aciertos, % de fallos y escrituras. **Al hacer clic** en una barra o fila se abre ese algoritmo paso a paso.
 - **Prueba de Belády:** cada algoritmo con *m* y *m* + 1 marcos sobre la cadena actual, marcando «▲ anomalía» si los fallos suben.
 

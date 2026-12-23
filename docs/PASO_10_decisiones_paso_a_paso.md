@@ -109,6 +109,10 @@ En `VICTIMA`, el campo `valor` contiene el código de motivo. El campo `limite` 
 - **Escrituras acumuladas.** El contador suma las escrituras programadas y las de salida. Una operación E del proceso puede dejar la página sucia y producir una escritura en disco varios pasos después.
 - **Enlace directo.** Añade `detalle=N` a la URL para abrir una microacción concreta. Por ejemplo, [WSClock con 3 marcos en T27](http://localhost:8000/?alg=11&marcos=3&paso=27&detalle=1) usa `?alg=11&marcos=3&paso=27&detalle=1`.
 
+En T18 de Reloj, sigue en la lista cómo la manecilla pasa por los marcos con R = 1 hasta encontrar la víctima con R = 0.
+
+![Decisión de Reloj en T18 con los marcos, la manecilla y la lista de microacciones](img/web_decision_reloj_t18.png)
+
 ## 10.5 Dos decisiones completas de WSClock
 
 Usamos la cadena oficial, 3 marcos y **τ = 4**. La edad se calcula como **tiempo actual − TUU** cuando R = 0. Las listas `t27` y `t4` de [test_eventos.c](../src/test_eventos.c) comprueban los seis eventos de cada ejemplo, campo por campo.
@@ -133,6 +137,10 @@ Al terminar T26, la manecilla apunta a M1. La página 2 está ausente y los tres
 | 6 | `CARGA` | M1 → M2. Entra la página 2 en M1 con R = 1, M = 0 y TUU = 27. |
 
 **Al terminar T27** quedan páginas `[2,0,4]`, R = `[1,0,0]`, M = `[0,1,0]`, TUU = `[27,25,27]` y la manecilla en **M2**. El acumulado aumenta **una vez**. La escritura programada del primer evento dejó limpia a la víctima, de modo que se pasa directamente de la elección a la carga.
+
+En el recorrido de la manecilla, fíjate en la primera fila, donde M1 pasa de M = 1 a M = 0, y en la fila de respaldo, donde el mismo marco resulta elegido.
+
+![Decisión de WSClock en T27 con la escritura programada de M1 resaltada y el respaldo al final del recorrido](img/web_decision_wsclock_t27.png)
 
 ### T4. Las tres páginas reciben una segunda oportunidad
 
@@ -174,6 +182,12 @@ make validar       # ejecuta los grupos V1 a V11
 ```
 
 `make all` también compila `test_eventos`. Para la validación completa hacen falta Python 3, Node.js y el motor web compilado.
+
+Para regenerar las capturas, deja abierto el servidor en el puerto 8000. En Windows, con Chrome o Edge instalado, ejecuta desde la raíz del proyecto el siguiente comando.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/capturas_web.ps1
+```
 
 ## 10.7 Resultados de la validación
 
