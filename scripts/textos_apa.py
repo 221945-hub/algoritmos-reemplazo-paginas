@@ -2,6 +2,7 @@
 
 Marcadores que resuelve el generador: {cuadro}, {traza} y {figura} son los números
 finales de la tabla horizontal, la traza detallada y la figura del algoritmo.
+{umbral} es el número de la tabla de sensibilidad de WSClock.
 """
 
 # (algoritmo, criterio, fuente original, explicación en libro, motivo)
@@ -137,7 +138,7 @@ FICHAS = {
             "Si la edad supera τ, retirar la página cuando M = 0. Cuando M = 1, programar su escritura, poner M en 0 y avanzar.",
             "Tras una vuelta sin víctima, elegir el primer marco con R = 0 y M = 0. Si no existe, elegir el marco señalado."),
   "lectura": "La Tabla {cuadro} muestra los marcos y la Tabla {traza}, los valores de R, M y TUU, la manecilla y las escrituras programadas. La Figura {figura} amplía T27. En M1, la página 3 tiene edad 5 y cambios pendientes: se programa su escritura. En M2, la página 0 tiene edad 2 y se conserva. En M3, la página 4 tiene R = 1 y se limpia. La vuelta termina sin víctima y el respaldo elige M1, que ya quedó con R = 0 y M = 0.",
-  "resultado": "WSClock tuvo 19 fallos, 11 aciertos y 4 escrituras (63,33 % de fallos). Los 16 reemplazos se resuelven con la regla de respaldo: en ninguna vuelta aparece una página con R = 0, edad mayor que 4 y M = 0. El resultado depende de τ, como muestra la Tabla A2. Cada barrido cuesta O(m).",
+  "resultado": "WSClock tuvo 19 fallos, 11 aciertos y 4 escrituras (63,33 % de fallos). Los 16 reemplazos se resuelven con la regla de respaldo: en ninguna vuelta aparece una página con R = 0, edad mayor que 4 y M = 0. El resultado depende de τ, como muestra la Tabla {umbral}. Cada barrido cuesta O(m).",
  },
  "aleatorio": {
   "fuente": "Belady (1966) incluyó la elección al azar en su comparación de políticas. La regla aplicada es la de Arpaci-Dusseau y Arpaci-Dusseau (2025, sec. 22.4, fig. 22.3, p. 6). Se eligió como control: si una política no mejora al azar, la información que guarda no le ayudó en esa secuencia.",

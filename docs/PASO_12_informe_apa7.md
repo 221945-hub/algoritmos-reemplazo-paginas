@@ -1,6 +1,6 @@
 # PASO 12: Informe en formato APA 7
 
-> **Estado:** ✅ Completado. **Salida:** `Informe_UNSAAC_Reemplazo_de_Paginas_APA7.docx` y `.pdf` (67 páginas).
+> **Estado:** ✅ Completado. **Salida:** `Informe_UNSAAC_Reemplazo_de_Paginas_APA7.docx` y `.pdf` (66 páginas).
 >
 > **Archivos:** `scripts/generar_informe_4.py` (formato), `scripts/contenido_informe_4.py` (contenido) y `scripts/textos_apa.py` (fuente, motivo y explicación de cada algoritmo).
 
@@ -13,7 +13,9 @@
 | Títulos | Niveles de APA; el nivel 4 va en la misma línea del párrafo |
 | Tablas | Número en negrita, título en cursiva, sin líneas verticales, nota debajo |
 | Figuras | Número y título arriba, nota debajo |
-| Anexos | A (implementación y resultados, Tablas A1 y A2, Figuras A1 a A8) y B (código fuente) |
+| Capítulo III | Resultados y discusión: comparación, discusión, validación y conclusiones (antes en el Anexo A) |
+| Numeración | Tablas 1 a 30, Figuras 1 a 17 y A1 a A4 |
+| Anexos | A (estructura y visualización del simulador) y B (código fuente) |
 | Referencias | Orden alfabético y sangría francesa |
 
 Excepciones: interlineado sencillo (lo pidió el equipo), carátula con el escudo de la UNSAAC y títulos numerados.

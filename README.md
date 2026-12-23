@@ -61,7 +61,7 @@ Desde la raíz: `python scripts/graficas.py` (gráficas, requiere matplotlib) y 
 
 ## Informe
 
-**Versión vigente, en APA 7 (67 páginas):** [Informe_UNSAAC_Reemplazo_de_Paginas_APA7.docx](Informe_UNSAAC_Reemplazo_de_Paginas_APA7.docx) (+ PDF). Se regenera con `python scripts/generar_informe_4.py` y `scripts/actualizar_indice.ps1`.
+**Versión vigente, en APA 7 (66 páginas):** [Informe_UNSAAC_Reemplazo_de_Paginas_APA7.docx](Informe_UNSAAC_Reemplazo_de_Paginas_APA7.docx) (+ PDF). Se regenera con `python scripts/generar_informe_4.py` y `scripts/actualizar_indice.ps1`.
 
 **Versión anterior (65 páginas):** [Informe_UNSAAC_Reemplazo_de_Paginas_v2.docx](Informe_UNSAAC_Reemplazo_de_Paginas_v2.docx) (+ PDF), del tag `paso-11`.
 

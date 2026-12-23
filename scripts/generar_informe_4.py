@@ -691,7 +691,7 @@ def generar(texto):
     verificar_archivos(texto)
     cubierta, bloques = contenido.leer(texto)
     trazas, resumen = cargar_datos()
-    for tipo, cuerpo, anexo in (("figura", 13, 8), ("tabla", 28, 2)):
+    for tipo, cuerpo, anexo in (("figura", 17, 4), ("tabla", 30, 0)):
         numeros = [contenido.etiqueta(tipo, b.numero) for b in bloques if b.tipo == tipo]
         esperados = [str(n) for n in range(1, cuerpo + 1)] + [f"A{n}" for n in range(1, anexo + 1)]
         if numeros != esperados:
@@ -735,13 +735,13 @@ def generar(texto):
                 p.add_run(subtitulo.texto)
                 p.paragraph_format.page_break_before = True
             else:
-                match = re.match(r"[12AB](?:\.\d+){1,2}(?= )", t)
+                match = re.match(r"[123AB](?:\.\d+){1,2}(?= )", t)
                 nivel = ((2 if match[0].count(".") == 1 else 3) if match else
                          (1 if b.numero == 17 else 3))
                 p = doc.add_paragraph(t, style=f"Heading {nivel}")
                 p.paragraph_format.page_break_before = (
                     bool(re.match(r"2\.3\.(?:[2-9]|1[0-3]) ", t))
-                    or t in ("Introducción", "Referencias", "A.6 Conclusiones")
+                    or t in ("Introducción", "Referencias")
                 )
                 if t.startswith("B."):
                     for run in p.runs:

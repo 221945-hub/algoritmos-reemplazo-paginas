@@ -200,7 +200,7 @@ def corregir(bloques):
         elif seccion.startswith("A.1 ") and t.startswith("La configuración"):
             t += " También guarda cada acción de la decisión, como la revisión de un marco o el cambio de un bit. La vista web lee ese registro para explicar por qué sale cada página."
         elif t.startswith("**Comparación con los antecedentes.**"):
-            salida.append(Bloque("texto", "**Efecto de los parámetros.** El resultado de WSClock depende del umbral τ. La Tabla 29 repite el ensayo principal con valores de 1 a 10. Con τ = 4 se obtienen 19 fallos; con τ = 3 y desde τ = 5 hasta 10, 18. Con τ = 1, la política llega a 22, igual que LRU. En Working Set, los mismos cambios de ventana dejan 20 fallos y siete escrituras. Por eso, el segundo lugar de WSClock vale para τ = 4 y para esta secuencia."))
+            salida.append(Bloque("texto", f"**Efecto de los parámetros.** El resultado de WSClock depende del umbral τ. La Tabla {etiqueta('tabla', 29)} repite el ensayo principal con valores de 1 a 10. Con τ = 4 se obtienen 19 fallos; con τ = 3 y desde τ = 5 hasta 10, 18. Con τ = 1, la política llega a 22, igual que LRU. En Working Set, los mismos cambios de ventana dejan 20 fallos y siete escrituras. Por eso, el segundo lugar de WSClock vale para τ = 4 y para esta secuencia."))
             salida.append(Bloque("tabla", "Fallos y escrituras de WSClock según el umbral τ", 29,
                                 nota="*Nota.* Elaboración propia. Tres marcos y la secuencia común de treinta referencias. Solo cambia τ."))
         elif seccion.startswith("A.4 ") and t.startswith("2. "):
@@ -211,7 +211,7 @@ def corregir(bloques):
             t = "El simulador web ejecuta el mismo motor en C, compilado a WebAssembly, y ofrece dos vistas. La vista paso a paso avanza por referencia y muestra, para cada marco, la página, los bits R y M y los contadores. También permite recorrer cada acción de una decisión y explica por qué sale la página elegida. La vista comparativa ordena las políticas para la misma carga. El archivo src/web/api_web.c expone el estado del motor para la interfaz."
         elif b.tipo == "figura" and b.numero == 18:
             salida.append(Bloque("figura", CAPTURAS[18], 18, nota=b.nota))
-            salida.append(Bloque("texto", "Las Figuras 19 y 20 amplían dos decisiones. En la segunda, la tabla muestra las condiciones que se evalúan en cada marco."))
+            salida.append(Bloque("texto", f"Las Figuras {etiqueta('figura', 19)} y {etiqueta('figura', 20)} amplían dos decisiones. En la segunda, la tabla muestra las condiciones que se evalúan en cada marco."))
             for numero in (19, 20):
                 salida.append(Bloque("figura", CAPTURAS[numero], numero, nota=b.nota))
             continue
@@ -233,10 +233,8 @@ def corregir(bloques):
 
 def etiqueta(tipo, numero):
     if tipo == "figura":
-        return str(numero) if numero <= 13 else f"A{numero - 13}"
-    if numero in (28, 29):
-        return f"A{numero - 27}"
-    return str(4 if numero == 30 else numero + (4 <= numero <= 27))
+        return str(numero) if numero <= 17 else f"A{numero - 17}"
+    return str(4 if numero == 30 else numero + (4 <= numero <= 29))
 
 
 def encabezado_lineal(rotulo, texto):
@@ -281,7 +279,8 @@ def ficha_apa(tramo, modulo):
         encabezado_lineal("Procedimiento", "El simulador sigue estos pasos:"),
         *(Bloque("lista", f"{i}. {paso}") for i, paso in enumerate(ficha["pasos"], 1)),
         encabezado_lineal("Lectura de las tablas y la figura", ficha["lectura"].format(**marcas)),
-        cuadro, figura, traza, encabezado_lineal("Resultado y alcance", ficha["resultado"]),
+        cuadro, figura, traza,
+        encabezado_lineal("Resultado y alcance", ficha["resultado"].format(umbral=etiqueta("tabla", 29))),
     ]
 
 
@@ -295,34 +294,51 @@ def adaptar_apa(bloques):
     salida = bloques[:comienzos[0]]
     salida.extend((
         Bloque("titulo", "Selección y fuentes de los algoritmos", 14),
-        Bloque("texto", apa.TEXTO_SELECCION.format(seleccion=4)),
+        Bloque("texto", apa.TEXTO_SELECCION.format(seleccion=etiqueta("tabla", 30))),
         Bloque("tabla", apa.TITULO_SELECCION, 30, nota=apa.NOTA_SELECCION),
     ))
     for modulo, a, b in zip(ALGORITMOS, comienzos, comienzos[1:] + [fin]):
         salida.extend(ficha_apa(bloques[a:b], modulo))
-    salida.append(Bloque("titulo", "Referencias", 17))
     fin_referencias = next(i for i in range(fin + 1, len(bloques)) if bloques[i].numero == 25)
+    secciones = {b.texto: i for i, b in enumerate(bloques) if b.tipo == "titulo"}
+    comparacion = secciones["A.2 Comparación principal"]
+    visualizacion = secciones["A.5 Visualización del simulador"]
+    conclusiones = secciones["A.6 Conclusiones"]
+    codigo = secciones["A.7 Código fuente"]
+    salida.extend((
+        Bloque("titulo", "Capítulo III", 25),
+        Bloque("titulo", "Resultados y discusión", 17),
+        bloques[comparacion],
+        Bloque("texto", "Este capítulo compara los doce algoritmos con la misma secuencia, discute las diferencias y comprueba los datos. El Anexo A describe el simulador que los generó y el Anexo B reúne su código."),
+    ))
+    salida.extend(bloques[comparacion + 1:visualizacion])
+    salida.extend(bloques[conclusiones:codigo])
+    salida.append(Bloque("titulo", "Referencias", 17))
     referencias = [b.texto for b in bloques[fin + 1:fin_referencias]
                    if not b.texto.startswith("Arpaci-Dusseau,")]
     referencias = [r.replace("Repositorio institucional.", "Repositorio UNAC.")
                    if r.startswith("Vasquez Pinedo,") else r for r in referencias]
     salida.extend(Bloque("referencia", r)
                   for r in sorted(referencias + list(REFERENCIAS_APA), key=str.casefold))
-    salida.extend(bloques[fin_referencias:])
+    salida.extend(bloques[fin_referencias:comparacion])
+    salida.extend(bloques[visualizacion:conclusiones])
+    salida.extend(bloques[codigo:])
 
     menciones = {
-        ("tabla", 1): "La Tabla 1 detalla las actividades, los recursos y sus dependencias.",
-        ("tabla", 2): "La Tabla 2 muestra cómo cambian los bits R y M.",
-        ("tabla", 3): "La Tabla 3 presenta la secuencia y las operaciones del ensayo.",
-        ("figura", 1): "La Figura 1 muestra el cronograma por fases.",
-        ("tabla", 28): "La Tabla A1 resume los resultados de la comparación principal.",
-        ("figura", 14): "La Figura A1 muestra los fallos por algoritmo.",
-        ("figura", 15): "La Figura A2 compara las operaciones de entrada y salida.",
-        ("figura", 16): "La Figura A3 muestra los fallos al variar la cantidad de marcos.",
-        ("figura", 17): "La Figura A4 compara los fallos con tres y cuatro marcos.",
-        ("figura", 18): "La Figura A5 muestra la vista paso a paso.",
-        ("figura", 21): "La Figura A8 muestra la vista comparativa.",
+        ("tabla", 1): "detalla las actividades, los recursos y sus dependencias.",
+        ("tabla", 2): "muestra cómo cambian los bits R y M.",
+        ("tabla", 3): "presenta la secuencia y las operaciones del ensayo.",
+        ("figura", 1): "muestra el cronograma por fases.",
+        ("tabla", 28): "resume los resultados de la comparación principal.",
+        ("figura", 14): "muestra los fallos por algoritmo.",
+        ("figura", 15): "compara las operaciones de entrada y salida.",
+        ("figura", 16): "muestra los fallos al variar la cantidad de marcos.",
+        ("figura", 17): "compara los fallos con tres y cuatro marcos.",
+        ("figura", 18): "muestra la vista paso a paso.",
+        ("figura", 21): "muestra la vista comparativa.",
     }
+    menciones = {(tipo, n): f"La {tipo.capitalize()} {etiqueta(tipo, n)} {texto}"
+                 for (tipo, n), texto in menciones.items()}
     final = []
     estudiantes = []
     i = 0
@@ -365,8 +381,15 @@ def adaptar_apa(bloques):
             if t == "A.7 Código fuente":
                 final.extend((Bloque("titulo", "Anexo B", 25), Bloque("titulo", "Código fuente", 17)))
                 continue
-            cambios = {"CAPÍTULO I": "Capítulo I", "CAPÍTULO II": "Capítulo II",
-                       "ANEXO A": "Anexo A"}
+            cambios = {
+                "CAPÍTULO I": "Capítulo I", "CAPÍTULO II": "Capítulo II",
+                "ANEXO A": "Anexo A", "Implementación y resultados": "Estructura y visualización del simulador",
+                "A.2 Comparación principal": "3.1 Comparación principal",
+                "A.3 Discusión de los resultados": "3.2 Discusión de los resultados",
+                "A.4 Validación": "3.3 Validación",
+                "A.6 Conclusiones": "3.4 Conclusiones",
+                "A.5 Visualización del simulador": "A.2 Visualización del simulador",
+            }
             b.texto = cambios.get(t, re.sub(r"^A\.7\.(\d+) ", r"B.\1 ", t))
         elif b.tipo in ("tabla", "figura"):
             anuncio = menciones.get((b.tipo, b.numero))
@@ -386,8 +409,7 @@ def adaptar_apa(bloques):
             elif (b.tipo, b.numero) == ("tabla", 28):
                 b.nota = reemplazar(b.nota, "E/S suma", "Entrada/salida suma")
         elif b.tipo == "texto":
-            b.texto = (t.replace("Tabla 29", "Tabla A2")
-                       .replace("Figuras 19 y 20", "Figuras A6 y A7"))
+            b.texto = t.replace("los listados de este capítulo", "los listados del Anexo B")
             if re.match(r"\*\*[^*]+\.\*\* ", b.texto):
                 b.tipo = "encabezado"
         final.append(b)
