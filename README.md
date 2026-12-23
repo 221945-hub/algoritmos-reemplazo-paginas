@@ -20,6 +20,7 @@ Simulación en C (Linux/POSIX) de **12 algoritmos de reemplazo de páginas** con
 | 8 | Informe en Word | ✅ | [docs/PASO_08_informe.md](docs/PASO_08_informe.md) |
 | 9 | Integración final y entrega | ✅ | [docs/PASO_09_integracion.md](docs/PASO_09_integracion.md) |
 | 10 | Decisiones de reemplazo paso a paso (`paso-10`) | ✅ | [docs/PASO_10_decisiones_paso_a_paso.md](docs/PASO_10_decisiones_paso_a_paso.md) |
+| 11 | Informe actualizado en Word (`paso-11`) | ✅ | [docs/PASO_11_informe_word.md](docs/PASO_11_informe_word.md) |
 
 ## Estructura del repositorio
 
@@ -59,7 +60,9 @@ Desde la raíz: `python scripts/graficas.py` (gráficas, requiere matplotlib) y 
 
 ## Informe
 
-[informe/Informe_Proyecto_SO_Reemplazo_de_Paginas.docx](informe/Informe_Proyecto_SO_Reemplazo_de_Paginas.docx) (28 páginas, centrado en el código de los 12 algoritmos; también en PDF). Se regenera con `python scripts/generar_informe.py`.
+**Versión vigente (65 páginas):** [Informe_UNSAAC_Reemplazo_de_Paginas_v2.docx](Informe_UNSAAC_Reemplazo_de_Paginas_v2.docx) (+ PDF). Se regenera con `python scripts/generar_informe_4.py` y `scripts/actualizar_indice.ps1`.
+
+**Versión breve:** [informe/Informe_Proyecto_SO_Reemplazo_de_Paginas.docx](informe/Informe_Proyecto_SO_Reemplazo_de_Paginas.docx) (28 páginas, centrado en el código de los 12 algoritmos; también en PDF). Se regenera con `python scripts/generar_informe.py`.
 
 **Versión extensa (75 páginas):** [Informe_Proyecto_SO_Reemplazo_de_Paginas2.0.docx](Informe_Proyecto_SO_Reemplazo_de_Paginas2.0.docx) (+ PDF), con traza detallada, cómo elige cada algoritmo el marco que se vacía, figuras, validación y anexo de código. Se regenera con `python scripts/generar_informe_extenso.py`.
 
