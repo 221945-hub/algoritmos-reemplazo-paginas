@@ -21,6 +21,7 @@ Simulación en C (Linux/POSIX) de **12 algoritmos de reemplazo de páginas** con
 | 9 | Integración final y entrega | ✅ | [docs/PASO_09_integracion.md](docs/PASO_09_integracion.md) |
 | 10 | Decisiones de reemplazo paso a paso (`paso-10`) | ✅ | [docs/PASO_10_decisiones_paso_a_paso.md](docs/PASO_10_decisiones_paso_a_paso.md) |
 | 11 | Informe actualizado en Word (`paso-11`) | ✅ | [docs/PASO_11_informe_word.md](docs/PASO_11_informe_word.md) |
+| 12 | Informe en formato APA 7 (`paso-12`) | ✅ | [docs/PASO_12_informe_apa7.md](docs/PASO_12_informe_apa7.md) |
 
 ## Estructura del repositorio
 
@@ -60,7 +61,9 @@ Desde la raíz: `python scripts/graficas.py` (gráficas, requiere matplotlib) y 
 
 ## Informe
 
-**Versión vigente (65 páginas):** [Informe_UNSAAC_Reemplazo_de_Paginas_v2.docx](Informe_UNSAAC_Reemplazo_de_Paginas_v2.docx) (+ PDF). Se regenera con `python scripts/generar_informe_4.py` y `scripts/actualizar_indice.ps1`.
+**Versión vigente, en APA 7 (67 páginas):** [Informe_UNSAAC_Reemplazo_de_Paginas_APA7.docx](Informe_UNSAAC_Reemplazo_de_Paginas_APA7.docx) (+ PDF). Se regenera con `python scripts/generar_informe_4.py` y `scripts/actualizar_indice.ps1`.
+
+**Versión anterior (65 páginas):** [Informe_UNSAAC_Reemplazo_de_Paginas_v2.docx](Informe_UNSAAC_Reemplazo_de_Paginas_v2.docx) (+ PDF), del tag `paso-11`.
 
 **Versión breve:** [informe/Informe_Proyecto_SO_Reemplazo_de_Paginas.docx](informe/Informe_Proyecto_SO_Reemplazo_de_Paginas.docx) (28 páginas, centrado en el código de los 12 algoritmos; también en PDF). Se regenera con `python scripts/generar_informe.py`.
 

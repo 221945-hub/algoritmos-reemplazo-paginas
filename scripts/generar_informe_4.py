@@ -7,16 +7,17 @@ import re
 import sys
 
 import contenido_informe_4 as contenido
+import textos_apa as apa
 
 RAIZ = Path(__file__).resolve().parents[1]
 FIGURAS = RAIZ / "informe" / "figuras"
-SALIDA = RAIZ / "Informe_UNSAAC_Reemplazo_de_Paginas_v2.docx"
+SALIDA = RAIZ / "Informe_UNSAAC_Reemplazo_de_Paginas_APA7.docx"
 TRAZAS = RAIZ / "resultados" / "trazas_3marcos.csv"
 RESUMEN = RAIZ / "resultados" / "resumen_3marcos.csv"
 CAPTURAS = ("web_paso_a_paso", "web_decision_reloj_t18",
             "web_decision_wsclock_t27", "web_comparar")
 IMAGENES = {n: FIGURAS / f"fig{n:02}.png" for n in range(1, 18)}
-IMAGENES[14] = RAIZ / "graficas" / "g1_fallos_por_algoritmo.png"
+IMAGENES[14] = FIGURAS / "figA1.png"
 IMAGENES.update({n: RAIZ / "docs" / "img" / f"{nombre}.png"
                  for n, nombre in enumerate(CAPTURAS, 18)})
 ESCUDO = FIGURAS / "escudo.png"
@@ -24,13 +25,13 @@ MODULOS = {m: RAIZ / "src" / "algoritmos" / f"{m}.c" for m in contenido.ALGORITM
 OP = {"R": "L", "W": "E"}
 AF = {"H": "A", "F": "F"}
 GUION = "—"
-CAB_TRAZA = ("Paso", "Pág.", "Op.", "M1", "M2", "M3", "A/F", "Sale",
-             "Estado auxiliar o criterio de elección")
+CAB_TRAZA = (("Paso", ()), ("Página", ()), ("Op.", ()), ("Marcos", apa.MARCOS),
+            ("A/F", ()), ("Sale", ()))
 
 
 def verificar_archivos(texto):
     entradas = [texto, TRAZAS, RESUMEN, ESCUDO, *MODULOS.values()]
-    entradas.extend(ruta for n, ruta in IMAGENES.items() if n not in (5, 15))
+    entradas.extend(ruta for n, ruta in IMAGENES.items() if n not in (14, 15))
     faltan = [str(ruta) for ruta in entradas if not ruta.is_file()]
     if not FIGURAS.is_dir():
         faltan.append(str(FIGURAS))
@@ -90,28 +91,83 @@ def normalizar_vacio(valor):
     return GUION if valor == "-" else valor
 
 
-def normalizar_auxiliar(csv_aux, pdf_aux):
-    ajustado = (csv_aux.replace("2das oport.", "segundas oport.")
-                .replace(" -> ", " →").replace("<-", "←")
-                .replace("la mas", "la más"))
-    pdf_aux = re.sub(r" {2,}", " ", pdf_aux)
-    # Se conserva la redacción del PDF incluso si cambia alguna etiqueta auxiliar.
-    return ajustado if ajustado == pdf_aux else pdf_aux
+def vector(nombre, valor):
+    return rf"(?P<{nombre}>{valor},{valor},{valor})"
 
 
-def tabla_traza(bloque, filas):
+NUM = r"[0-9]+"
+PASO = r"(?:[0-9]+|-)"
+BITS_R = rf"R=\[{vector('r', '[01]')}\]"
+BITS_M = rf"M=\[{vector('m', '[01]')}\]"
+TUU = rf"TUU=\[{vector('tuu', PASO)}\]"
+PTR = r"ptr=(?P<ptr>M[1-3])"
+LIMPIEZA = r"(?P<limpieza> \[reloj: R<-0\])?"
+PATRONES_AUX = {
+    "fifo": rf"cola=\[(?P<cola>{NUM}(?:,{NUM}){{0,2}})\]",
+    "optimo": rf"prox=\[{vector('valores', r'(?:[0-9]+|--?)')}\](?: -> sale la mas lejana)?",
+    "lru": rf"ult=\[{vector('valores', PASO)}\]",
+    "reloj": rf"{BITS_R} {PTR}(?: \(2das oport\.: (?P<segundas>{NUM})\))?",
+    "nru": rf"{BITS_R} {BITS_M}(?: clase=(?P<clase>[0-3]))?{LIMPIEZA}",
+    "lfu": rf"frec=\[{vector('valores', NUM)}\]",
+    "mfu": rf"frec=\[{vector('valores', NUM)}\]",
+    "reloj_mejorado": rf"{BITS_R} {BITS_M} {PTR}(?: \(pasada (?P<pasada>[1-4])\))?",
+    "aging": rf"reg=\[{vector('valores', r'(?:[01]{8}|-)')}\]",
+    "working_set": (rf"{BITS_R} {TUU} t=(?P<tiempo>{NUM}){LIMPIEZA}"
+                    rf"(?: (?P<regla>{'|'.join(map(re.escape, apa.REGLAS_WS))}))?"),
+    "wsclock": rf"{BITS_R} {BITS_M} {TUU} {PTR}(?: escr\.prog=(?P<escrituras>[1-3]))?",
+    "aleatorio": rf"x=(?P<x>{NUM})(?: -> x mod 3 = (?P<resto>[0-2]) \((?P<marco>M[1-3])\))?",
+}
+
+
+def valores_auxiliares(modulo, fila):
+    aux = fila["Auxiliar"]
+    match = re.fullmatch(PATRONES_AUX[modulo], aux)
+    if not match:
+        raise ValueError(f"{TRAZAS}: auxiliar de {modulo} en T{fila['Paso']} no reconocido: {aux!r}")
+    grupos = match.groupdict()
+
+    def marco_vector(nombre):
+        return tuple(GUION if fila[marco] == "-" or valor == "-" else
+                     ("N" if valor == "--" else valor)
+                     for marco, valor in zip(apa.MARCOS, grupos[nombre].split(",")))
+
+    def opcional(nombre):
+        return grupos[nombre] or GUION
+
+    if modulo == "fifo":
+        return (", ".join(grupos["cola"].split(",")),)
+    if "valores" in grupos:
+        return marco_vector("valores")
+    if modulo == "aleatorio":
+        return (grupos["x"], opcional("resto"), opcional("marco"))
+    r = marco_vector("r")
+    m = marco_vector("m") if "m" in grupos else ()
+    limpia_r = "Sí" if grupos.get("limpieza") else GUION
+    if modulo == "reloj":
+        return (*r, grupos["ptr"], opcional("segundas"))
+    if modulo == "nru":
+        return (*r, *m, opcional("clase"), limpia_r)
+    if modulo == "reloj_mejorado":
+        return (*r, *m, grupos["ptr"], opcional("pasada"))
+    if modulo == "working_set":
+        if grupos["tiempo"] != fila["Paso"]:
+            raise ValueError(f"{TRAZAS}: TUU de Working Set con tic incorrecto en T{fila['Paso']}")
+        return (*r, *marco_vector("tuu"), limpia_r, apa.REGLAS_WS.get(grupos["regla"], GUION))
+    return (*r, *m, *marco_vector("tuu"), grupos["ptr"], opcional("escrituras"))
+
+
+def tabla_traza(bloque, filas, modulo):
     originales = [l.split(maxsplit=8) for l in bloque.cuerpo if re.match(r"T\d+\s", l)]
     if len(originales) != 30:
         raise ValueError(f"Tabla {bloque.numero}: se esperaban 30 filas de referencia")
-    resultado = [CAB_TRAZA]
+    resultado = []
     for f, original in zip(filas, originales):
         base = (f"T{f['Paso']}", f["Pagina"], f["Operacion"],
                 *(normalizar_vacio(f[m]) for m in ("M1", "M2", "M3")),
                 AF[f["Resultado"]], normalizar_vacio(f["Victima"]))
         if list(base) != original[:8]:
             raise ValueError(f"Tabla {bloque.numero}, {base[0]}: los datos del CSV difieren del PDF")
-        auxiliar = normalizar_auxiliar(f["Auxiliar"], original[8])
-        resultado.append((*base[:2], OP[base[2]], *base[3:], auxiliar))
+        resultado.append((*base[:2], OP[base[2]], *base[3:], *valores_auxiliares(modulo, f)))
     return resultado
 
 
@@ -148,7 +204,8 @@ def tabla_bits(bloque):
 
 
 def tabla_resumen(bloque, resumen):
-    filas = [tuple(re.split(r"\s{2,}", bloque.cuerpo[0]))]
+    filas = [("Puesto", "ID", "Algoritmo", "Fallos", "Aciertos", "Fallos (%)",
+              "Escrituras", "Entrada/salida")]
     nombres = {}
     for linea in bloque.cuerpo[1:]:
         _, id_, nombre, *_ = re.split(r"\s{2,}", linea)
@@ -162,71 +219,35 @@ def tabla_resumen(bloque, resumen):
     return filas
 
 
-def dibujar_figuras(resumen):
+def dibujar_figura_a1(resumen):
     import matplotlib
     matplotlib.use("Agg")
     from matplotlib import pyplot as plt
-    from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
 
-    # Desempates según el orden de la Figura 15 original.
-    orden_original = [2, 6, 11, 8, 10, 5, 12, 3, 9, 4, 1, 7]
-    orden = sorted(resumen, key=lambda r: (int(r["Fallos"]) + int(r["Escrituras_Disco"]),
-                                          orden_original.index(int(r["ID"]))))
-    fig, ax = plt.subplots(figsize=(9.2, 4.7))
-    fig.subplots_adjust(left=0.25, right=0.97, top=0.86, bottom=0.14)
-    y = list(range(len(orden)))
-    fallos = [int(r["Fallos"]) for r in orden]
-    escrituras = [int(r["Escrituras_Disco"]) for r in orden]
+    datos = sorted(resumen, key=lambda r: (-int(r["Fallos"]), -int(r["ID"])))
+    optimo = next(int(r["Fallos"]) for r in datos if r["ID"] == "2")
+    nombres = list(contenido.NOMBRES)
+    nombres[1], nombres[7] = "Óptimo (OPT)", "Reloj Mejorado"
+    fig, ax = plt.subplots(figsize=(8.5, 5.2))
+    fig.subplots_adjust(left=0.23, right=0.97, top=0.91, bottom=0.13)
+    y = list(range(len(datos)))
+    fallos = [int(r["Fallos"]) for r in datos]
+    colores = ["#8a8984" if r["ID"] == "2" else "#2a78d6" for r in datos]
     ax.set_axisbelow(True)
     ax.grid(axis="x", color="#E2E8F0", linewidth=0.7)
-    ax.barh(y, fallos, color="#2a78d6", height=0.60, label="Cargas por fallo")
-    ax.barh(y, escrituras, left=fallos, color="#eb6834", height=0.60, label="Escrituras")
-    nombres = {"Optimo (OPT)": "Óptimo (OPT)"}
-    ax.set_yticks(y, [nombres.get(r["Algoritmo"], r["Algoritmo"]) for r in orden])
-    ax.invert_yaxis()
-    for i, (f, e) in enumerate(zip(fallos, escrituras)):
-        ax.text(f + e + 0.3, i, f"{f + e}  ({f}+{e})", va="center", fontsize=9)
-    ax.set_xlim(0, 42)
-    ax.set_xticks(range(0, 41, 5))
-    ax.set_xlabel("Número de operaciones simuladas")
+    ax.barh(y, fallos, color=colores, height=0.62)
+    for i, f in enumerate(fallos):
+        porcentaje = f"{f / 30 * 100:.1f}".replace(".", ",")
+        ax.text(f + 0.3, i, f"{f}  ({porcentaje} %)", va="center", fontsize=9)
+    ax.axvline(optimo, color="#8a8984", linestyle=(0, (4, 3)), linewidth=1.2)
+    ax.text(optimo + 0.2, len(datos) - 0.35, f"mínimo teórico = {optimo}", fontsize=8.5)
+    ax.set_yticks(y, [nombres[int(r["ID"]) - 1] for r in datos])
+    ax.set_xlim(0, 30)
+    ax.set_xlabel("Fallos de página (de 30 referencias)")
     for lado in ("top", "right"):
         ax.spines[lado].set_visible(False)
-    fig.legend(loc="upper center", bbox_to_anchor=(0.63, 0.98), ncols=2, frameon=False)
-    fig.savefig(IMAGENES[15], dpi=230)
+    fig.savefig(IMAGENES[14], dpi=230, bbox_inches="tight")
     plt.close(fig)
-
-    fig, ax = plt.subplots(figsize=(9.2, 3.4))
-    fig.subplots_adjust(left=0, right=1, top=1, bottom=0)
-    ax.set(xlim=(0.10, 9.30), ylim=(0.10, 3.50))
-    ax.axis("off")
-    azul, verde, violeta = "#285E76", "#27684D", "#654B87"
-    estilo = {"fontfamily": "DejaVu Serif"}
-    ax.text(0.35, 3.31, "T4 · Lectura de página 2   Marcos antes = [7, 0, 1].",
-            color=azul, fontsize=13, **estilo)
-    for x, y, nombre in ((2.85, 2.53, "M1 · página 7"), (4.62, 1.34, "M2 · página 0"),
-                          (1.08, 1.34, "M3 · página 1")):
-        ax.add_patch(FancyBboxPatch((x - 0.88, y - 0.31), 1.76, 0.62,
-                     boxstyle="round,pad=0.04", facecolor="#EEF2F3", edgecolor="#8EAFC0"))
-        ax.text(x, y + 0.10, nombre, ha="center", va="center", weight="bold",
-                fontsize=11, **estilo)
-        ax.text(x, y - 0.15, "R: 1 → 0", ha="center", va="center", fontsize=11,
-                color=violeta, **estilo)
-    for inicio, fin, radio in (((3.76, 2.43), (4.57, 1.70), -0.22),
-                                ((3.68, 1.23), (2.02, 1.23), -0.26),
-                                ((1.13, 1.70), (1.93, 2.43), -0.22)):
-        ax.add_patch(FancyArrowPatch(inicio, fin, connectionstyle=f"arc3,rad={radio}",
-                     arrowstyle="-|>", mutation_scale=13, linewidth=1.5, color=azul))
-    ax.text(4.66, 2.18, "avanza", fontsize=9, **estilo)
-    ax.text(2.85, 0.76, "segunda oportunidad", ha="center", fontsize=9, **estilo)
-    ax.text(0.79, 2.18, "regresa", ha="center", fontsize=9, **estilo)
-    ax.text(6.10, 2.16, "Regresa a M1 con R = 0.\nRetira 7. Carga 2 con R = 1.\nEl puntero continúa en M2.",
-            fontsize=12, va="center", linespacing=1.55,
-            bbox={"boxstyle": "round,pad=0.55", "fc": "#E8F0EC", "ec": "#82A998"}, **estilo)
-    ax.text(0.35, 0.31, "Sale 7, entra 2   Marcos después = [2, 0, 1].",
-            color=verde, fontsize=13, **estilo)
-    fig.savefig(IMAGENES[5], dpi=230, bbox_inches="tight", pad_inches=0.02)
-    plt.close(fig)
-
 
 def xml(nombre, **atributos):
     nodo = OxmlElement(nombre)
@@ -305,13 +326,13 @@ def configurar_fuente(estilo, nombre, puntos, negrita=False):
 def configurar_documento(doc):
     seccion = doc.sections[0]
     seccion.page_width, seccion.page_height = Inches(8.5), Inches(11)
-    seccion.top_margin = seccion.bottom_margin = Cm(2.5)
-    seccion.left_margin = seccion.right_margin = Cm(2.5)
-    seccion.footer_distance = Cm(1.25)
-    seccion.different_first_page_header_footer = True
-    pie = seccion.footer.paragraphs[0]
-    pie.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    campo(pie, "PAGE", "2")
+    seccion.top_margin = seccion.bottom_margin = Cm(2.54)
+    seccion.left_margin = seccion.right_margin = Cm(2.54)
+    seccion.header_distance = Cm(1.27)
+    folio = seccion.header.paragraphs[0]
+    folio.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    folio.paragraph_format.first_line_indent = Pt(0)
+    campo(folio, "PAGE", "1")
 
     doc.core_properties.title = "Simulador de algoritmos de reemplazo de páginas"
     doc.core_properties.author = "Equipo de Sistemas Operativos, UNSAAC"
@@ -319,37 +340,55 @@ def configurar_documento(doc):
     normal = doc.styles["Normal"]
     configurar_fuente(normal, "Times New Roman", 12)
     fmt = normal.paragraph_format
-    fmt.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+    fmt.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    fmt.first_line_indent = Cm(1.27)
     fmt.line_spacing = 1.15
-    fmt.space_after = Pt(6)
-    for i, puntos in enumerate((17, 14, 12), 1):
+    fmt.space_before = fmt.space_after = Pt(0)
+    for i in range(1, 4):
         estilo = doc.styles[f"Heading {i}"]
-        configurar_fuente(estilo, "Times New Roman", puntos, True)
-        estilo.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        configurar_fuente(estilo, "Times New Roman", 12, True)
+        estilo.font.italic = i == 3
+        estilo.paragraph_format.alignment = (WD_ALIGN_PARAGRAPH.CENTER if i == 1
+                                              else WD_ALIGN_PARAGRAPH.LEFT)
+        estilo.paragraph_format.first_line_indent = Pt(0)
         estilo.paragraph_format.keep_with_next = True
-        estilo.paragraph_format.space_before = Pt(10)
+        estilo.paragraph_format.space_before = Pt(12)
         estilo.paragraph_format.space_after = Pt(6)
-    configurar_fuente(doc.styles["Title"], "Times New Roman", 17, True)
+    # En el nivel 4, el rótulo va en negrita y el resto del párrafo en redonda.
+    estilo = doc.styles["Heading 4"]
+    configurar_fuente(estilo, "Times New Roman", 12)
+    fmt = estilo.paragraph_format
+    fmt.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    fmt.first_line_indent = Cm(1.27)
+    fmt.line_spacing = 1.15
+    fmt.space_before = fmt.space_after = Pt(0)
+    fmt.keep_with_next = False
+    titulo = doc.styles["Title"]
+    configurar_fuente(titulo, "Times New Roman", 12, True)
+    ppr_titulo = titulo.element.get_or_add_pPr()
+    for borde in ppr_titulo.findall(qn("w:pBdr")):
+        ppr_titulo.remove(borde)
     for nombre, fuente, tam, negrita in (
-        ("Rótulo", "Times New Roman", 12, True),
-        ("Epígrafe APA", "Times New Roman", 11, False),
+        ("Epígrafe APA", "Times New Roman", 12, False),
         ("Nota APA", "Times New Roman", 10, False),
         ("Referencia", "Times New Roman", 12, False),
         ("Listado C", "Consolas", 7.5, False),
         ("Comandos", "Consolas", 9, False),
-        ("Índice", "Times New Roman", 17, True),
+        ("Índice", "Times New Roman", 12, True),
     ):
         estilo = doc.styles.add_style(nombre, WD_STYLE_TYPE.PARAGRAPH)
         estilo.base_style = normal
         configurar_fuente(estilo, fuente, tam, negrita)
-    for nombre in ("Epígrafe APA", "Nota APA", "Listado C", "Comandos"):
+    for nombre in ("Epígrafe APA", "Nota APA", "Listado C", "Comandos", "Índice"):
         fmt = doc.styles[nombre].paragraph_format
         fmt.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        fmt.first_line_indent = Pt(0)
         fmt.line_spacing = 1.0
+    doc.styles["Índice"].paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
     doc.styles["Epígrafe APA"].paragraph_format.keep_with_next = True
     doc.styles["Epígrafe APA"].paragraph_format.space_after = Pt(3)
     doc.styles["Nota APA"].paragraph_format.keep_together = True
-    doc.styles["Rótulo"].paragraph_format.keep_with_next = True
+    doc.styles["Nota APA"].paragraph_format.space_after = Pt(12)
     doc.styles["Referencia"].paragraph_format.left_indent = Cm(1.27)
     doc.styles["Referencia"].paragraph_format.first_line_indent = Cm(-1.27)
     estilo_codigo = doc.styles["Listado C"].paragraph_format
@@ -362,6 +401,10 @@ def configurar_documento(doc):
     estilo_comandos.keep_together = True
     doc.settings.element.insert_element_before(xml("w:updateFields", val="true"),
                                                "w:hdrShapeDefaults", "w:compat")
+    doc.settings.element.insert_element_before(xml("w:autoHyphenation", val="false"),
+                                               "w:consecutiveHyphenLimit", "w:hyphenationZone",
+                                               "w:doNotHyphenateCaps", "w:characterSpacingControl",
+                                               "w:updateFields", "w:compat")
     return (seccion.page_width - seccion.left_margin - seccion.right_margin) // 635
 
 
@@ -376,41 +419,30 @@ def imagen(parrafo, ruta, ancho_max, alto_max, alternativo):
 
 
 def portada(doc, cubierta):
-    for i, texto in enumerate(cubierta[:5]):
-        p = doc.add_paragraph()
+    def centrado(texto, estilo="Normal"):
+        p = doc.add_paragraph(style=estilo)
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        p.paragraph_format.space_after = Pt(3)
+        p.paragraph_format.first_line_indent = Pt(0)
         escribir(p, texto)
-        for r in p.runs:
-            r.font.size = Pt(14 if i == 0 else 11)
-        if i == 3:
-            escudo = doc.add_paragraph()
-            escudo.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            escudo.paragraph_format.space_before = Pt(12)
-            escudo.paragraph_format.space_after = Pt(12)
-            imagen(escudo, ESCUDO, Cm(3.4), Cm(3.5), "Escudo de la UNSAAC")
-    p = doc.add_paragraph(style="Title")
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        return p
+
+    for texto in cubierta[:4]:
+        centrado(texto)
+    escudo = centrado("")
+    escudo.paragraph_format.space_before = Pt(12)
+    escudo.paragraph_format.space_after = Pt(12)
+    imagen(escudo, ESCUDO, Cm(3.4), Cm(3.5), "Escudo de la UNSAAC")
+    centrado("Proyecto semestral")
+    titulo = " ".join(contenido.plano(t) for t in cubierta[5:8]).strip("“”")
+    p = centrado(titulo, "Title")
     p.paragraph_format.space_before = Pt(10)
     p.paragraph_format.space_after = Pt(20)
-    for i, linea in enumerate(cubierta[5:8]):
-        if i:
-            p.add_run().add_break()
-        escribir(p, linea)
-    propiedades = p._p.get_or_add_pPr()
-    borde = xml("w:pBdr")
-    for lado in ("top", "left", "bottom", "right"):
-        borde.append(xml(f"w:{lado}", val="single", sz="9", space="8", color="263B51"))
-    propiedades.insert_element_before(borde, "w:spacing", "w:ind", "w:jc")
-    for i, texto in enumerate(cubierta[8:]):
-        p = doc.add_paragraph()
-        p.alignment = WD_ALIGN_PARAGRAPH.CENTER if i >= 8 else WD_ALIGN_PARAGRAPH.LEFT
-        p.paragraph_format.space_after = Pt(2)
-        if i < 8:
-            p.paragraph_format.left_indent = Cm(1.5)
-        elif i == 8:
-            p.paragraph_format.space_before = Pt(20)
-        escribir(p, texto)
+    for nombre in cubierta[11:16]:
+        centrado(nombre)
+    centrado("Curso: Sistemas Operativos").paragraph_format.space_before = Pt(12)
+    centrado("Docente: Ing. Emilio Palomino Olivera")
+    centrado(cubierta[16]).paragraph_format.space_before = Pt(12)
+    centrado(cubierta[17])
 
 
 def nueva_lista(doc, viñetas):
@@ -437,6 +469,9 @@ def nueva_lista(doc, viñetas):
 
 def parrafo_lista(doc, texto, ident):
     p = doc.add_paragraph()
+    p.paragraph_format.left_indent = Twips(380)
+    p.paragraph_format.first_line_indent = Twips(-280)
+    p.paragraph_format.space_before = p.paragraph_format.space_after = Pt(0)
     num = p._p.get_or_add_pPr().get_or_add_numPr()
     num.get_or_add_ilvl().val = 0
     num.get_or_add_numId().val = ident
@@ -445,9 +480,12 @@ def parrafo_lista(doc, texto, ident):
 
 def epigrafe(doc, bloque):
     p = doc.add_paragraph(style="Epígrafe APA")
+    p.paragraph_format.space_before = Pt(12)
     clase = bloque.tipo.capitalize()
-    p.add_run(clase + " ").bold = True
-    campo(p, f"SEQ {clase} \\* ARABIC", str(bloque.numero))
+    etiqueta = contenido.etiqueta(bloque.tipo, bloque.numero)
+    prefijo = "A" if etiqueta.startswith("A") else ""
+    p.add_run(f"{clase} {prefijo}").bold = True
+    campo(p, f"SEQ {clase}{prefijo} \\* ARABIC", etiqueta.removeprefix(prefijo))
     for r in p.runs:
         r.bold = True
     p = doc.add_paragraph(style="Epígrafe APA")
@@ -464,96 +502,162 @@ def anchos_proporcionales(total, proporciones):
     return anchos
 
 
-def tabla_word(doc, filas, ancho, proporciones, tam, modo="normal"):
+def rotular_celda(celda, valor, tam, izquierda=False, negrita=False):
+    p = celda.paragraphs[0]
+    p.alignment = WD_ALIGN_PARAGRAPH.LEFT if izquierda else WD_ALIGN_PARAGRAPH.CENTER
+    fmt = p.paragraph_format
+    fmt.first_line_indent = Pt(0)
+    fmt.space_before = fmt.space_after = Pt(0)
+    fmt.line_spacing = 1.0
+    fmt.widow_control = False
+    escribir(p, valor)
+    for r in p.runs:
+        r.font.size = Pt(tam)
+        if negrita:
+            r.bold = True
+
+
+def linea_bajo_celda(celda, grosor):
+    pr = celda._tc.get_or_add_tcPr()
+    bordes = pr.find(qn("w:tcBorders"))
+    if bordes is None:
+        bordes = xml("w:tcBorders")
+        pr.insert_element_before(bordes, "w:shd", "w:tcMar", "w:vAlign")
+    bordes.append(xml("w:bottom", val="single", sz=grosor, color="000000"))
+
+
+def encabezado_agrupado(tabla, grupos, tam, columnas_texto):
+    superior, inferior = tabla.rows[0].cells, tabla.rows[1].cells
+    j = 0
+    for titulo, subcolumnas in grupos:
+        if subcolumnas:
+            ultimo = j + len(subcolumnas) - 1
+            celda = superior[j].merge(superior[ultimo])
+            rotular_celda(celda, titulo, tam, negrita=True)
+            linea_bajo_celda(celda, 4)
+            for k, subtitulo in enumerate(subcolumnas, j):
+                rotular_celda(inferior[k], subtitulo, tam, negrita=True)
+                linea_bajo_celda(inferior[k], 6)
+            j = ultimo + 1
+        else:
+            celda = superior[j].merge(inferior[j])
+            rotular_celda(celda, titulo, tam, izquierda=j in columnas_texto, negrita=True)
+            linea_bajo_celda(celda, 6)
+            j += 1
+
+
+def tabla_word(doc, filas, ancho, proporciones, tam, modo="normal", grupos=(),
+               columnas_texto=()):
     if any(len(fila) != len(proporciones) for fila in filas):
-        raise ValueError(f"Las filas no coinciden con las columnas de la tabla {filas[0]}")
+        raise ValueError("Las filas no coinciden con el número de columnas de la tabla")
     tabla = doc.add_table(rows=0, cols=len(proporciones))
-    tabla.alignment = WD_TABLE_ALIGNMENT.CENTER
+    tabla.alignment = WD_TABLE_ALIGNMENT.LEFT
     tabla.autofit = False
     anchos = anchos_proporcionales(ancho, proporciones)
+    izquierda = {0, *columnas_texto}
     pr = tabla._tbl.tblPr
     w = pr.find(qn("w:tblW"))
     w.set(qn("w:w"), str(ancho))
     w.set(qn("w:type"), "dxa")
     bordes = xml("w:tblBorders")
     for lado in ("top", "left", "bottom", "right", "insideH", "insideV"):
-        bordes.append(xml(f"w:{lado}", val="single", sz="4", color="D3DFEA"))
+        if lado in ("top", "bottom"):
+            bordes.append(xml(f"w:{lado}", val="single", sz=6, color="000000"))
+        else:
+            bordes.append(xml(f"w:{lado}", val="nil"))
     pr.insert_element_before(bordes, "w:tblLayout", "w:tblLook")
     margenes = xml("w:tblCellMar")
     for lado in ("top", "bottom", "left", "right"):
-        lado_w = 14 if lado in ("top", "bottom") else (24 if modo == "horizontal" else 48)
-        margenes.append(xml(f"w:{lado}", w=lado_w, type="dxa"))
+        medida = 12 if lado in ("top", "bottom") else (23 if modo in ("horizontal", "traza") else 44)
+        margenes.append(xml(f"w:{lado}", w=medida, type="dxa"))
     pr.insert_element_before(margenes, "w:tblLook")
     for col, medida in zip(tabla.columns, anchos):
         col.width = Twips(medida)
-    compacta = modo in ("horizontal", "traza", "compacta")
+
+    if grupos:
+        for _ in range(2):
+            fila = tabla.add_row()
+            trpr = fila._tr.get_or_add_trPr()
+            trpr.append(xml("w:cantSplit"))
+            trpr.append(xml("w:tblHeader"))
+        encabezado_agrupado(tabla, grupos, tam, izquierda)
     for i, datos in enumerate(filas):
         fila = tabla.add_row()
         trpr = fila._tr.get_or_add_trPr()
         trpr.append(xml("w:cantSplit"))
-        if i == 0:
+        if not grupos and i == 0:
             trpr.append(xml("w:tblHeader"))
-        cab = i == 0 or (modo == "horizontal" and datos[0] == "Paso")
+        cab = (not grupos and i == 0) or (modo == "horizontal" and datos[0] == "Paso")
         fase = modo == "cronograma" and i > 0 and not datos[0]
         if fase:
             celdas = fila.cells
             celda = celdas[0].merge(celdas[-1])
-            # Un solo párrafo en la celda de fase, sin marcadores vacíos de la combinación.
             celda.text = ""
-            datos = (datos[1],)
-            celdas_fila = (celda,)
-            medidas = (ancho,)
-        else:
-            celdas_fila, medidas = fila.cells, anchos
-        for j, (celda, valor, medida) in enumerate(zip(celdas_fila, datos, medidas)):
+            rotular_celda(celda, datos[1], tam, izquierda=True, negrita=True)
+            continue
+        for j, (celda, valor, medida) in enumerate(zip(fila.cells, datos, anchos)):
             celda.width = Twips(medida)
-            color = "DCEAF7" if cab or fase else ("F3F7FB" if i % 2 else "FFFFFF")
+            if cab:
+                linea_bajo_celda(celda, 6)
             if modo == "horizontal" and j > 0 and valor.startswith("**"):
-                color = "B9DAF7"
-            if ((modo == "horizontal" and datos[0] == "A/F" and j > 0)
-                    or (modo == "traza" and i > 0 and j == 6)):
-                color = "E2F1E3" if valor == "A" else "F8E0E1"
-            tcpr = celda._tc.get_or_add_tcPr()
-            tcpr.insert_element_before(xml("w:shd", val="clear", fill=color), "w:vAlign")
-            p = celda.paragraphs[0]
-            p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            if fase or (modo == "traza" and j == 8) or (modo == "cronograma" and j == 1):
-                p.alignment = WD_ALIGN_PARAGRAPH.LEFT
-            if fase:
-                p.paragraph_format.left_indent = Twips(anchos[0])
-            p.paragraph_format.space_before = p.paragraph_format.space_after = Pt(0)
-            p.paragraph_format.line_spacing = 1.0
-            p.paragraph_format.keep_with_next = compacta or i == 0 or fase
-            p.paragraph_format.widow_control = False
-            escribir(p, valor)
-            for r in p.runs:
-                r.font.size = Pt(tam)
-                if cab or fase:
-                    r.bold = True
+                celda._tc.get_or_add_tcPr().append(xml("w:shd", val="clear", fill="F0F0F0"))
+            rotular_celda(celda, valor, tam, izquierda=j in izquierda, negrita=cab)
+
+    # Incluir los párrafos físicos de las continuaciones de celdas combinadas.
+    # La última fila también queda enlazada con la nota que sigue a la tabla.
+    for parrafo in tabla._tbl.iter(qn("w:p")):
+        parrafo.get_or_add_pPr().get_or_add_keepNext().val = True
+
+
+# Anchos relativos por grupo auxiliar. Los grupos por marco se dividen en tercios.
+ANCHOS_AUX = {
+    "fifo": (42,), "optimo": (30,), "lru": (30,), "reloj": (24, 15, 16),
+    "nru": (19, 19, 9, 15), "lfu": (30,), "mfu": (30,),
+    "reloj_mejorado": (19, 19, 15, 9), "aging": (47,),
+    "working_set": (15, 18, 12, 19), "wsclock": (12, 12, 13, 10, 13),
+    "aleatorio": (19, 14, 12),
+}
 
 
 def agregar_tabla(doc, b, ancho, trazas, resumen):
     n = b.numero
     epigrafe(doc, b)
     if n == 1:
-        tabla_word(doc, tabla_cronograma(b), ancho, (6, 39, 7, 10, 10, 17, 11), 9, "cronograma")
+        tabla_word(doc, tabla_cronograma(b), ancho, (6, 39, 7, 10, 10, 17, 11), 9,
+                   "cronograma", columnas_texto=(1, 5))
     elif n == 2:
-        tabla_word(doc, tabla_bits(b), ancho, (42, 31, 27), 10, "compacta")
+        tabla_word(doc, tabla_bits(b), ancho, (42, 31, 27), 10, columnas_texto=(1, 2))
     elif n == 3 or 4 <= n <= 26 and n % 2 == 0:
         filas = trazas[1 if n == 3 else (n - 2) // 2]
-        tabla_word(doc, fila_horizontal(filas, n == 3), ancho, (11, *([5.93] * 15)), 8, "horizontal")
+        tabla_word(doc, fila_horizontal(filas, n == 3), ancho,
+                   (11, *([5.93] * 15)), 8, "horizontal")
     elif 5 <= n <= 27:
-        tabla_word(doc, tabla_traza(b, trazas[(n - 3) // 2]), ancho,
-                   (6, 5.5, 5, 5, 5, 5, 5, 5.5, 58), 8, "traza")
+        id_algoritmo = (n - 3) // 2
+        modulo = contenido.ALGORITMOS[id_algoritmo - 1]
+        variables = apa.COLUMNAS[modulo]
+        grupos = CAB_TRAZA + tuple(
+            ("Segundas oport." if titulo == "Segundas oportunidades" else titulo, sub)
+            for titulo, sub in variables
+        )
+        pesos = tuple(peso / (len(sub) or 1)
+                      for peso, (_, sub) in zip(ANCHOS_AUX[modulo], variables)
+                      for _ in range(len(sub) or 1))
+        texto = {"fifo": (8,), "working_set": (15,)}.get(modulo, ())
+        tabla_word(doc, tabla_traza(b, trazas[id_algoritmo], modulo), ancho,
+                   (6, 7, 5, 4, 4, 4, 5, 5, *pesos),
+                   7.5 if modulo == "wsclock" else 8, "traza", grupos, texto)
     elif n == 28:
-        tabla_word(doc, tabla_resumen(b, resumen), ancho, (9, 6, 25, 10, 12, 16, 12, 10),
-                   10, "compacta")
+        tabla_word(doc, tabla_resumen(b, resumen), ancho,
+                   (8, 5, 22, 9, 10, 13, 15, 18), 10, columnas_texto=(2,))
     elif n == 29:
-        tabla_word(doc, contenido.UMBRAL, ancho, (35, 20, 20, 25), 10, "compacta")
+        tabla_word(doc, contenido.UMBRAL, ancho, (35, 20, 20, 25), 10)
+    elif n == 30:
+        cab = ("Algoritmo", "Criterio", "Fuente original", "Explicación en libro", "Motivo de elección")
+        tabla_word(doc, (cab, *apa.TABLA_SELECCION), ancho, (14, 21, 18, 22, 25),
+                   9, columnas_texto=(1, 2, 3, 4))
     else:
         raise ValueError(f"Tabla inesperada: {n}")
     nota(doc, b.nota)
-
 
 def partir_linea_codigo(linea, limite):
     sangria = len(linea) - len(linea.lstrip(" "))
@@ -574,7 +678,7 @@ def partir_linea_codigo(linea, limite):
 
 
 def codigo(doc, texto):
-    limite = int((16.6 / 2.54 * 72) / (7.5 * 0.55))
+    limite = int(((8.5 - 2) * 72) / (7.5 * 0.55))
     for linea in texto.expandtabs(4).splitlines():
         p = doc.add_paragraph(style="Listado C")
         for i, fragmento in enumerate(partir_linea_codigo(linea, limite)):
@@ -587,11 +691,25 @@ def generar(texto):
     verificar_archivos(texto)
     cubierta, bloques = contenido.leer(texto)
     trazas, resumen = cargar_datos()
-    for tipo, total in (("figura", 21), ("tabla", 29)):
-        numeros = [b.numero for b in bloques if b.tipo == tipo]
-        if numeros != list(range(1, total + 1)):
+    for tipo, cuerpo, anexo in (("figura", 13, 8), ("tabla", 28, 2)):
+        numeros = [contenido.etiqueta(tipo, b.numero) for b in bloques if b.tipo == tipo]
+        esperados = [str(n) for n in range(1, cuerpo + 1)] + [f"A{n}" for n in range(1, anexo + 1)]
+        if numeros != esperados:
             raise ValueError(f"Numeración incompleta para {tipo}: {numeros}")
-    dibujar_figuras(resumen)
+    citados = set()
+    for b in bloques:
+        if b.tipo in ("texto", "encabezado", "lista"):
+            for tipo, primero, segundo in re.findall(
+                    r"\b(Tablas?|Figuras?) (A?\d+)\b(?: y (A?\d+)\b)?", b.texto):
+                singular = tipo.rstrip("s").lower()
+                citados.add((singular, primero))
+                if segundo:
+                    citados.add((singular, segundo))
+        elif b.tipo in ("tabla", "figura"):
+            numero = contenido.etiqueta(b.tipo, b.numero)
+            if (b.tipo, numero) not in citados:
+                raise ValueError(f"Falta mencionar {b.tipo} {numero} antes de su epígrafe")
+    dibujar_figura_a1(resumen)
 
     doc = Document()
     ancho = configurar_documento(doc)
@@ -617,35 +735,39 @@ def generar(texto):
                 p.add_run(subtitulo.texto)
                 p.paragraph_format.page_break_before = True
             else:
-                match = re.match(r"(?:[12]|A)(?:\.\d+){1,2}(?= )", t)
+                match = re.match(r"[12AB](?:\.\d+){1,2}(?= )", t)
                 nivel = ((2 if match[0].count(".") == 1 else 3) if match else
                          (1 if b.numero == 17 else 3))
                 p = doc.add_paragraph(t, style=f"Heading {nivel}")
                 p.paragraph_format.page_break_before = (
                     bool(re.match(r"2\.3\.(?:[2-9]|1[0-3]) ", t))
-                    or t in ("Introducción", "Referencias bibliográficas", "A.6 Conclusiones",
-                             "A.7 Código fuente")
+                    or t in ("Introducción", "Referencias", "A.6 Conclusiones")
                 )
+                if t.startswith("B."):
+                    for run in p.runs:
+                        run.font.size = Pt(12)
+                        run.bold = True
         elif b.tipo == "tabla":
             agregar_tabla(doc, b, ancho, trazas, resumen)
         elif b.tipo == "figura":
             epigrafe(doc, b)
             p = doc.add_paragraph()
             p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            p.paragraph_format.first_line_indent = Pt(0)
             p.paragraph_format.keep_with_next = True
             p.paragraph_format.space_after = Pt(3)
-            imagen(p, IMAGENES[b.numero], Twips(ancho), Cm({5: 4.0, 12: 3.4}.get(b.numero, 17)), b.texto)
+            imagen(p, IMAGENES[b.numero], Twips(ancho), Cm({12: 3.7, 13: 3.3}.get(b.numero, 4.2) if 2 <= b.numero <= 13 else 17),
+                   b.texto)
             nota(doc, b.nota)
         elif b.tipo == "codigo":
             doc.add_paragraph(b.texto, style="Comandos")
         elif b.tipo == "modulo":
             codigo(doc, MODULOS[b.texto].read_text(encoding="utf-8-sig"))
         else:
-            estilos = {"rotulo": "Rótulo", "referencia": "Referencia"}
+            estilos = {"referencia": "Referencia", "encabezado": "Heading 4"}
             p = doc.add_paragraph(style=estilos.get(b.tipo, "Normal"))
-            if b.tipo == "rotulo" and contenido.plano(b.texto).endswith(
-                    (" · Traza detallada", "Estudiantes y códigos de recursos")):
-                p.paragraph_format.page_break_before = True
+            if b.tipo == "encabezado" and b.texto.startswith("**Procedimiento.**"):
+                p.paragraph_format.keep_with_next = True
             escribir(p, b.texto)
         if b.tipo == "texto" and anterior in ("texto", "titulo"):
             # El índice va al terminar la introducción, como en el PDF base.

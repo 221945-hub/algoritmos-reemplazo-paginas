@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 import re
+import textos_apa as apa
 
 TEXTO_BASE = Path(__file__).resolve().parents[1] / "informe" / "texto_base_v2.txt"
 ALGORITMOS = (
@@ -166,7 +167,7 @@ def leer(ruta):
             partes.append(sig.texto)
             i += 1
         bloques.append(Bloque(tipo, unir(partes)))
-    return cubierta, corregir(bloques)
+    return cubierta, adaptar_apa(corregir(bloques))
 
 
 def reemplazar(texto, anterior, nuevo):
@@ -187,8 +188,6 @@ def corregir(bloques):
             seccion = t
         if b.tipo == "tabla" and b.numero == 3:
             b.nota = reemplazar(b.nota, "operaciones R y W", "operaciones L y E")
-        if t == "El recorrido del paso T27 se muestra debajo de la traza detallada.":
-            continue
         if t.startswith("En el ensayo del proyecto, FIFO retira"):
             t = reemplazar(t, "En el ensayo del proyecto, FIFO retira la página 0 en T6.",
                            "En el ensayo del proyecto, FIFO, que retira la página que lleva más tiempo en memoria, saca la página 0 en T6.")
@@ -198,19 +197,6 @@ def corregir(bloques):
         elif t.startswith("**Lectura, escritura y bits.**"):
             t = reemplazar(t, "En la columna *Op.*, el código `R` significa lectura y el código `W`, escritura.",
                            "En la columna Op., el código L significa lectura y el código E, escritura. Se usan estas letras para que la operación no se confunda con el bit R.")
-        elif seccion.startswith("2.3.11 ") and t.startswith("3. "):
-            t += " Un acierto pone R en 1, pero no actualiza el TUU: eso ocurre en el siguiente barrido."
-        elif seccion.startswith("2.3.11 ") and t.startswith("**Alcance del criterio.**"):
-            t += " En este ensayo, la ventana decide una sola víctima, la página 7 en T23. En los demás reemplazos actúa la regla de respaldo."
-        elif seccion.startswith("2.3.12 ") and t.startswith("3. "):
-            t = "3. Un acierto pone R en 1 y actualiza el TUU al paso actual. " + t[3:]
-        elif seccion.startswith("2.3.12 ") and t.startswith("19 fallos,"):
-            salida.append(b)
-            salida.append(Bloque("texto", "Con esta secuencia, los 16 reemplazos se resuelven con la regla de respaldo: en ninguna vuelta aparece una página con R en 0, edad mayor que cuatro y M en 0. En T27, la página 3 cumple la edad, pero está modificada. Su escritura se programa en ese mismo paso y el respaldo la encuentra ya limpia."))
-            continue
-        elif seccion.startswith("2.3.13 ") and t.startswith("**Alcance del criterio.**"):
-            t = reemplazar(t, "Para caracterizar la variabilidad sería necesario ensayar varias semillas.",
-                           "Con las semillas 1 a 10 000 y la misma secuencia, el promedio fue de 21,4 fallos, con un mínimo de 15 y un máximo de 29. El resultado de 20 fallos corresponde a la semilla 42 y no representa por sí solo a la política.")
         elif seccion.startswith("A.1 ") and t.startswith("La configuración"):
             t += " También guarda cada acción de la decisión, como la revisión de un marco o el cambio de un bit. La vista web lee ese registro para explicar por qué sale cada página."
         elif t.startswith("**Comparación con los antecedentes.**"):
@@ -239,13 +225,170 @@ def corregir(bloques):
             t += " Con WSClock, cambiar τ de cuatro a cinco baja los fallos de 19 a 18."
         b.texto = t
         salida.append(b)
-    figura_wsclock = next(i for i, b in enumerate(salida)
-                          if b.tipo == "figura" and b.numero == 12)
-    figura = salida.pop(figura_wsclock)
-    cuadro_wsclock = next(i for i, b in enumerate(salida)
-                          if b.tipo == "tabla" and b.numero == 24)
-    salida.insert(cuadro_wsclock + 1, figura)
     salida.extend((Bloque("titulo", "A.7 Código fuente", 14), Bloque("texto", INTRO_CODIGO)))
     for i, modulo in enumerate(ALGORITMOS, 1):
         salida.extend((Bloque("titulo", f"A.7.{i} {modulo}.c", 14), Bloque("modulo", modulo)))
     return salida
+
+
+def etiqueta(tipo, numero):
+    if tipo == "figura":
+        return str(numero) if numero <= 13 else f"A{numero - 13}"
+    if numero in (28, 29):
+        return f"A{numero - 27}"
+    return str(4 if numero == 30 else numero + (4 <= numero <= 27))
+
+
+def encabezado_lineal(rotulo, texto):
+    return Bloque("encabezado", f"**{rotulo.rstrip('.')}.** {texto}")
+
+
+REFERENCIAS_APA = (
+    "Arpaci-Dusseau, R. H., & Arpaci-Dusseau, A. C. (2025). Beyond physical memory: Policies. "
+    "En *Operating systems: Three easy pieces* (Versión 1.10, cap. 22). Arpaci-Dusseau Books. "
+    "https://pages.cs.wisc.edu/~remzi/OSTEP/vm-beyondphys-policy.pdf",
+    "Corbató, F. J. (1969). A paging experiment with the Multics system. En H. Feshbach & "
+    "K. U. Ingard (Eds.), *In honor of Philip M. Morse* (pp. 217–228). MIT Press.",
+    "Mattson, R. L., Gecsei, J., Slutz, D. R., & Traiger, I. L. (1970). Evaluation techniques "
+    "for storage hierarchies. *IBM Systems Journal*, *9*(2), 78–117. "
+    "https://doi.org/10.1147/sj.92.0078",
+)
+
+
+def ficha_apa(tramo, modulo):
+    cuadro, traza = (b for b in tramo if b.tipo == "tabla")
+    figura, = (b for b in tramo if b.tipo == "figura")
+    ficha = apa.FICHAS[modulo]
+    marcas = {b: etiqueta(obj.tipo, obj.numero) for b, obj in
+              (("cuadro", cuadro), ("traza", traza), ("figura", figura))}
+    cuadro.nota = cuadro.nota.split("Azul", 1)[0].strip()
+    cuadro.nota += (" La celda sombreada en negrita es la página recién cargada. "
+                    "L = lectura; E = escritura; A = acierto; F = fallo.")
+    cita = re.search(r"Regla según (.+?)(?=\. Formato|$)", traza.nota)
+    if cita is None:
+        raise ValueError(f"Falta la cita de la regla en la traza de {modulo}")
+    detalle = apa.NOTA_TRAZA[modulo]
+    if modulo == "reloj":
+        detalle += " Segundas oport. = segundas oportunidades."
+    traza.nota = " ".join(filter(None, (
+        "*Nota.* Op. = operación; L = lectura; E = escritura; A = acierto; F = fallo; Sale = página retirada.",
+        detalle, "La raya indica marco vacío o dato que no aplica.",
+        f"Datos generados con `{modulo}.c`; regla según {cita[1].rstrip('.')}.",
+    )))
+    return [
+        tramo[0], encabezado_lineal("Fuente y motivo de elección", ficha["fuente"]),
+        encabezado_lineal("Fundamento", ficha["fundamento"]),
+        encabezado_lineal("Procedimiento", "El simulador sigue estos pasos:"),
+        *(Bloque("lista", f"{i}. {paso}") for i, paso in enumerate(ficha["pasos"], 1)),
+        encabezado_lineal("Lectura de las tablas y la figura", ficha["lectura"].format(**marcas)),
+        cuadro, figura, traza, encabezado_lineal("Resultado y alcance", ficha["resultado"]),
+    ]
+
+
+def adaptar_apa(bloques):
+    """Reorganiza la edición validada y preserva los datos de sus epígrafes."""
+    comienzos = [i for i, b in enumerate(bloques)
+                 if b.tipo == "titulo" and re.match(r"2\.3\.(?:[2-9]|1[0-3]) ", b.texto)]
+    if len(comienzos) != len(ALGORITMOS):
+        raise ValueError("Se esperaban doce secciones de algoritmos")
+    fin = next(i for i, b in enumerate(bloques) if b.texto == "Referencias bibliográficas")
+    salida = bloques[:comienzos[0]]
+    salida.extend((
+        Bloque("titulo", "Selección y fuentes de los algoritmos", 14),
+        Bloque("texto", apa.TEXTO_SELECCION.format(seleccion=4)),
+        Bloque("tabla", apa.TITULO_SELECCION, 30, nota=apa.NOTA_SELECCION),
+    ))
+    for modulo, a, b in zip(ALGORITMOS, comienzos, comienzos[1:] + [fin]):
+        salida.extend(ficha_apa(bloques[a:b], modulo))
+    salida.append(Bloque("titulo", "Referencias", 17))
+    fin_referencias = next(i for i in range(fin + 1, len(bloques)) if bloques[i].numero == 25)
+    referencias = [b.texto for b in bloques[fin + 1:fin_referencias]
+                   if not b.texto.startswith("Arpaci-Dusseau,")]
+    referencias = [r.replace("Repositorio institucional.", "Repositorio UNAC.")
+                   if r.startswith("Vasquez Pinedo,") else r for r in referencias]
+    salida.extend(Bloque("referencia", r)
+                  for r in sorted(referencias + list(REFERENCIAS_APA), key=str.casefold))
+    salida.extend(bloques[fin_referencias:])
+
+    menciones = {
+        ("tabla", 1): "La Tabla 1 detalla las actividades, los recursos y sus dependencias.",
+        ("tabla", 2): "La Tabla 2 muestra cómo cambian los bits R y M.",
+        ("tabla", 3): "La Tabla 3 presenta la secuencia y las operaciones del ensayo.",
+        ("figura", 1): "La Figura 1 muestra el cronograma por fases.",
+        ("tabla", 28): "La Tabla A1 resume los resultados de la comparación principal.",
+        ("figura", 14): "La Figura A1 muestra los fallos por algoritmo.",
+        ("figura", 15): "La Figura A2 compara las operaciones de entrada y salida.",
+        ("figura", 16): "La Figura A3 muestra los fallos al variar la cantidad de marcos.",
+        ("figura", 17): "La Figura A4 compara los fallos con tres y cuatro marcos.",
+        ("figura", 18): "La Figura A5 muestra la vista paso a paso.",
+        ("figura", 21): "La Figura A8 muestra la vista comparativa.",
+    }
+    final = []
+    estudiantes = []
+    i = 0
+    while i < len(salida):
+        b = salida[i]
+        i += 1
+        t = b.texto
+        if t == "**Estudiantes y códigos de recursos**":
+            continue
+        if re.match(r"I[1-5] · ", t):
+            estudiantes.append(t)
+            continue
+        if b.tipo == "rotulo":
+            siguiente = salida[i]
+            if siguiente.tipo == "figura":
+                comentario = salida[i + 1]
+                if comentario.tipo != "texto":
+                    raise ValueError(f"Falta el comentario de la figura {siguiente.numero}")
+                final.append(encabezado_lineal(plano(t), menciones.pop(
+                    ("figura", siguiente.numero)) + " " + comentario.texto))
+                b, t = siguiente, siguiente.texto
+                i += 2
+            else:
+                if siguiente.tipo != "texto":
+                    raise ValueError(f"Falta el párrafo del encabezado {t}")
+                if t == "**Datos de la traza por paso**":
+                    siguiente.texto = reemplazar(
+                        siguiente.texto, "la víctima y el estado auxiliar",
+                        "la víctima y las variables propias de cada algoritmo",
+                    )
+                elif t == "**Vasquez Pinedo (2021)**":
+                    siguiente.texto = (
+                        siguiente.texto.replace("(U = 84,5, p ≈0,024)", "(*U* = 84,5, *p* ≈ 0,024)")
+                        .replace("(p ≈0,007)", "(*p* ≈ 0,007)")
+                    )
+                final.append(encabezado_lineal(plano(t), siguiente.texto))
+                i += 1
+                continue
+        if b.tipo == "titulo":
+            if t == "A.7 Código fuente":
+                final.extend((Bloque("titulo", "Anexo B", 25), Bloque("titulo", "Código fuente", 17)))
+                continue
+            cambios = {"CAPÍTULO I": "Capítulo I", "CAPÍTULO II": "Capítulo II",
+                       "ANEXO A": "Anexo A"}
+            b.texto = cambios.get(t, re.sub(r"^A\.7\.(\d+) ", r"B.\1 ", t))
+        elif b.tipo in ("tabla", "figura"):
+            anuncio = menciones.get((b.tipo, b.numero))
+            if anuncio:
+                final.append(Bloque("texto", anuncio))
+            if b.tipo == "tabla" and b.numero == 1:
+                b.nota += " Códigos de recursos: " + "; ".join(estudiantes) + "."
+            if b.tipo == "figura" and b.numero == 14:
+                b.nota += " Menos fallos indican un mejor resultado. El Óptimo, en gris, es la referencia teórica."
+            b.texto = t.rstrip(".")
+            if ". " in b.texto and (b.tipo == "tabla" and b.numero == 28
+                                   or b.tipo == "figura" and b.numero in (15, 18, 19, 20)):
+                b.texto, detalle = b.texto.split(". ", 1)
+                b.nota += " " + detalle + "."
+            if (b.tipo, b.numero) == ("figura", 15):
+                b.texto = "Operaciones de entrada y salida simuladas"
+            elif (b.tipo, b.numero) == ("tabla", 28):
+                b.nota = reemplazar(b.nota, "E/S suma", "Entrada/salida suma")
+        elif b.tipo == "texto":
+            b.texto = (t.replace("Tabla 29", "Tabla A2")
+                       .replace("Figuras 19 y 20", "Figuras A6 y A7"))
+            if re.match(r"\*\*[^*]+\.\*\* ", b.texto):
+                b.tipo = "encabezado"
+        final.append(b)
+    return final
